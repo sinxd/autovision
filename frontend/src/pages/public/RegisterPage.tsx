@@ -14,12 +14,13 @@ import {
 } from "lucide-react";
 import logo from "@/assets/logo.png";
 import { passwordSchema } from "@/lib/password";
+import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
 import SyaratPassword from "@/components/shared/SyaratPassword";
 
 const registerSchema = z.object({
   fullName: z.string().min(3, { message: "Nama lengkap minimal 3 karakter" }),
   email: z.string().email({ message: "Format email tidak valid" }),
-  phone: z.string().min(10, { message: "Nomor HP minimal 10 karakter" }),
+  phone: z.string().refine(teleponValid, { message: PESAN_TELEPON }),
   password: passwordSchema,
   confirmPassword: z.string().min(1, { message: "Konfirmasi password wajib diisi" }),
 }).refine((data) => data.password === data.confirmPassword, {
@@ -63,7 +64,7 @@ export default function RegisterPage() {
       const result = await registerUser({
         name: data.fullName,
         email: data.email,
-        phone: data.phone,
+        phone: normalisasiTelepon(data.phone),
         password: data.password,
       });
 
@@ -184,7 +185,7 @@ export default function RegisterPage() {
               <Label htmlFor="phone" className="text-sm font-semibold text-slate-700">Nomor HP</Label>
               <div className="relative">
                 <Phone size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <Input id="phone" placeholder="08123456789" {...formRegister("phone")}
+                <Input id="phone" type="tel" inputMode="tel" placeholder="081234567890" {...formRegister("phone")}
                   className={`h-12 rounded-xl pl-11 ${errors.phone ? "border-red-400 focus-visible:ring-red-300" : ""}`} />
               </div>
               {errors.phone && <p className="text-xs font-medium text-red-500">{errors.phone.message}</p>}

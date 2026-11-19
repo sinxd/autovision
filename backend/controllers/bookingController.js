@@ -4,6 +4,7 @@ const { hitungKebijakanRefund, buatRefundUntukPembatalan } = require('./refundCo
 const { isSandbox } = require('../utils/sandbox');
 const { simpanDenganNomorBaru } = require('../utils/nomorUrut');
 const { formatTanggal } = require('../utils/tanggal');
+const { cekTelepon } = require('../utils/telepon');
 const { BATAS_BAYAR_MENIT, sqlBatasBayar, jamBatasBayarBaru } = require('../utils/batasBayar');
 
 // @desc    Create new booking
@@ -30,6 +31,8 @@ const createBooking = async (req, res) => {
         return res.status(400).json({ message: `Field wajib belum lengkap: ${key}` });
       }
     }
+    const telepon = cekTelepon(contact_phone, true);
+    if (telepon.pesan) return res.status(400).json({ message: telepon.pesan });
 
     // Validasi jadwal DI SISI SERVER. Pembatasan di form (input min=...) mudah
     // dilewati lewat permintaan API langsung, sehingga aturan yang sama harus
@@ -153,7 +156,7 @@ const createBooking = async (req, res) => {
       resolvedPrice,
       numOrNull(latitude),
       numOrNull(longitude),
-      contact_phone ? String(contact_phone).trim() : null
+      telepon.nomor
     ];
 
     // Nomor booking bermakna, mis. BK-MBL-26-0001 (jenis kendaraan, tahun, urutan pada tahun itu).

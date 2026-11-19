@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const generateToken = require('../utils/generateToken');
 const { sendEmail, emailTemplate, linkWeb } = require('../utils/sendEmail');
 const { cekPassword } = require('../utils/password');
+const { cekTelepon } = require('../utils/telepon');
 
 // Google OAuth verifier (fail-safe: kalau library belum diinstall, fitur login
 // Google dinonaktifkan tanpa membuat server crash)
@@ -49,6 +50,8 @@ const registerUser = async (req, res) => {
 
   const salahPassword = cekPassword(password);
   if (salahPassword) return res.status(400).json({ message: salahPassword });
+  const telepon = cekTelepon(phone, true);
+  if (telepon.pesan) return res.status(400).json({ message: telepon.pesan });
 
   try {
     // Check if user exists
@@ -67,7 +70,7 @@ const registerUser = async (req, res) => {
     // Create user (BELUM terverifikasi)
     const [result] = await db.execute(
       'INSERT INTO users (name, email, password, phone, role, is_verified, verification_token) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [name, email, hashedPassword, phone, 'customer', 0, verificationToken]
+      [name, email, hashedPassword, telepon.nomor, 'customer', 0, verificationToken]
     );
 
     const userId = result.insertId;
@@ -183,13 +186,15 @@ const updateUserProfile = async (req, res) => {
   if (!name) {
     return res.status(400).json({ message: 'Name is required' });
   }
+  const telepon = cekTelepon(phone);
+  if (telepon.pesan) return res.status(400).json({ message: telepon.pesan });
 
   try {
     console.log("Updating profile for user:", userId, { name, phone });
     
     const [result] = await db.execute(
       'UPDATE users SET name = ?, phone = ?, avatar = ? WHERE id = ?',
-      [name, phone || null, avatar || null, userId]
+      [name, telepon.nomor, avatar || null, userId]
     );
 
     if (result.affectedRows === 0) {

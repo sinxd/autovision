@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { formatTanggal } from "@/lib/utils";
 import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
+import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
 import SyaratPassword from "@/components/shared/SyaratPassword";
 
 export default function AdminUsers() {
@@ -189,13 +190,18 @@ export default function AdminUsers() {
         toast.error(PESAN_PASSWORD);
         return;
     }
+    if (formData.phone.trim() !== "" && !teleponValid(formData.phone)) {
+        toast.error(PESAN_TELEPON);
+        return;
+    }
+    const data = { ...formData, phone: normalisasiTelepon(formData.phone) };
     setIsSubmitting(true);
     try {
         if (editingUser) {
-            await api.put(`/admin/users/${editingUser.id}`, formData);
+            await api.put(`/admin/users/${editingUser.id}`, data);
             toast.success("User berhasil diperbarui.");
         } else {
-            await api.post('/admin/users', formData);
+            await api.post('/admin/users', data);
             toast.success("User berhasil ditambahkan.");
         }
         setIsModalOpen(false);
@@ -471,10 +477,11 @@ export default function AdminUsers() {
                     <div className="space-y-2">
                         <Label htmlFor="phone">Nomor HP</Label>
                         <Input 
-                            id="phone" 
+                            id="phone" type="tel" inputMode="tel" placeholder="081234567890"
                             value={formData.phone} 
                             onChange={e => setFormData({...formData, phone: e.target.value})}
                         />
+                        {formData.phone.trim() !== "" && !teleponValid(formData.phone) && <p className="text-xs text-red-500 font-medium">{PESAN_TELEPON}</p>}
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="role">Role</Label>

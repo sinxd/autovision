@@ -11,6 +11,7 @@ import { Camera, Save, KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
+import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
 import SyaratPassword from "@/components/shared/SyaratPassword";
 
 export default function CustomerProfile() {
@@ -61,9 +62,10 @@ export default function CustomerProfile() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (profileData.phone.trim() !== "" && !teleponValid(profileData.phone)) return toast.error(PESAN_TELEPON);
     setIsUpdatingProfile(true);
     try {
-        const response = await api.put("/auth/profile", profileData);
+        const response = await api.put("/auth/profile", { ...profileData, phone: normalisasiTelepon(profileData.phone) });
         updateUser({ ...user!, ...response.data });
         toast.success("Profil berhasil diperbarui!");
     } catch (error: any) {
@@ -149,12 +151,14 @@ export default function CustomerProfile() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label className="text-sm font-bold text-slate-700">Nomor WhatsApp</Label>
+                                <Label className="text-sm font-bold text-slate-700">Nomor Telepon</Label>
                                 <Input 
+                                    type="tel" inputMode="tel" placeholder="081234567890"
                                     value={profileData.phone} 
                                     onChange={(e) => setProfileData(prev => ({ ...prev, phone: e.target.value }))}
                                     className="py-6 rounded-xl bg-slate-50/50 border-slate-100 focus:bg-white transition-all" 
                                 />
+                                {profileData.phone.trim() !== "" && !teleponValid(profileData.phone) && <p className="text-xs text-red-500 font-medium">{PESAN_TELEPON}</p>}
                             </div>
                             <div className="space-y-2 md:col-span-2">
                                 <Label className="text-sm font-bold text-slate-700">Email Utama</Label>

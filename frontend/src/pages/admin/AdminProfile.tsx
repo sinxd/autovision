@@ -13,6 +13,7 @@ import { useSandbox } from "@/context/SandboxContext";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
+import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
 import SyaratPassword from "@/components/shared/SyaratPassword";
 
 export default function AdminProfile() {
@@ -88,10 +89,10 @@ export default function AdminProfile() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Saving profile...", profileData);
+    if (!teleponValid(profileData.phone)) { toast.error(PESAN_TELEPON); return; }
     setIsSubmittingProfile(true);
     try {
-      const res = await api.put('/auth/profile', profileData);
+      const res = await api.put('/auth/profile', { ...profileData, phone: normalisasiTelepon(profileData.phone) });
       updateUser({ ...user!, ...res.data, token: user?.token });
       toast.success("Profil berhasil diperbarui!");
     } catch (error: any) {
@@ -185,11 +186,12 @@ export default function AdminProfile() {
                             <div className="space-y-2">
                                 <Label htmlFor="phone">Nomor HP</Label>
                                 <Input 
-                                    id="phone" 
+                                    id="phone" type="tel" inputMode="tel" placeholder="081234567890"
                                     value={profileData.phone} 
                                     onChange={e => setProfileData({...profileData, phone: e.target.value})}
                                     required 
                                 />
+                                {profileData.phone.trim() !== "" && !teleponValid(profileData.phone) && <p className="text-xs text-red-500 font-medium">{PESAN_TELEPON}</p>}
                             </div>
                         </div>
 

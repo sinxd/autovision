@@ -10,6 +10,7 @@ const { logActivity } = require('../utils/activityLog');
 const bcrypt = require('bcryptjs');
 const { cekPassword, buatPasswordAcak } = require('../utils/password');
 const { formatTanggal } = require('../utils/tanggal');
+const { cekTelepon } = require('../utils/telepon');
 const { buatRefundUntukPembatalan } = require('./refundController');
 
 // @desc    Update booking schedule or assignment
@@ -540,6 +541,8 @@ const createUser = async (req, res) => {
     }
     const salahPassword = cekPassword(password);
     if (salahPassword) return res.status(400).json({ message: salahPassword });
+    const telepon = cekTelepon(phone);
+    if (telepon.pesan) return res.status(400).json({ message: telepon.pesan });
     const [existing] = await db.execute('SELECT id FROM users WHERE email = ?', [email]);
     if (existing.length > 0) return res.status(400).json({ message: 'Email already exists' });
 
@@ -551,7 +554,7 @@ const createUser = async (req, res) => {
     // dan akun ini tidak pernah menerima email verifikasi.
     await db.execute(
       'INSERT INTO users (name, email, password, role, phone, city_id, is_verified) VALUES (?, ?, ?, ?, ?, ?, 1)',
-      [String(name).trim(), String(email).trim(), hashedPassword, role, phone || null, role === 'inspector' ? (city_id || null) : null]
+      [String(name).trim(), String(email).trim(), hashedPassword, role, telepon.nomor, role === 'inspector' ? (city_id || null) : null]
     );
 
     res.status(201).json({ message: 'User created successfully' });
@@ -577,9 +580,11 @@ const updateUser = async (req, res) => {
       const salahPassword = cekPassword(password);
       if (salahPassword) return res.status(400).json({ message: salahPassword });
     }
+    const telepon = cekTelepon(phone);
+    if (telepon.pesan) return res.status(400).json({ message: telepon.pesan });
     // Kota bertugas hanya berlaku untuk inspektor.
     let query = 'UPDATE users SET name = ?, email = ?, role = ?, phone = ?, city_id = ?';
-    let params = [name, email, role, phone, role === 'inspector' ? (city_id || null) : null];
+    let params = [name, email, role, telepon.nomor, role === 'inspector' ? (city_id || null) : null];
 
     if (password) {
       const salt = await bcrypt.genSalt(10);

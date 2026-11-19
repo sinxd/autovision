@@ -4,7 +4,7 @@ import { DataTable } from "@/components/shared/DataTable";
 import { StatusBadge, PaymentBadge, labelMetodeBayar } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import {
-    UserPlus, Calendar as CalendarIcon, MapPin, Loader2, Phone, Car, Clock, ShieldCheck, XCircle, FileText,
+    UserPlus, MapPin, Loader2, Phone, Car, Clock, ShieldCheck, XCircle, FileText,
     ArrowLeft, User, Mail, CreditCard, AlertTriangle, ExternalLink, Star, Info, CalendarClock, Images, Download
 } from "lucide-react";
 import { useState, useEffect, useMemo, type ReactNode, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
@@ -32,6 +32,7 @@ import api from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MediaLightbox, MediaThumb } from "@/components/shared/MediaLightbox";
+import { InputTanggal } from "@/components/shared/InputTanggal";
 import { kumpulkanMediaInspeksi } from "@/lib/mediaInspeksi";
 
 // Nama kendaraan untuk tampilan & pencarian: merek/model dari booking, bila kosong
@@ -972,19 +973,8 @@ export default function AdminBookings() {
                 <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                         <Label>Tanggal Inspeksi</Label>
-                        <div className="relative">
-                            <CalendarIcon size={16} className="absolute left-3 top-3 text-slate-400" />
-                            <Input 
-                                type="date" 
-                                className="pl-10" 
-                                value={editData.scheduled_date} 
-                                onChange={e => setEditData({...editData, scheduled_date: e.target.value})}
-                                required 
-                            />
-                        </div>
-                        {editData.scheduled_date && (
-                            <p className="text-xs text-slate-500">Tanggal dipilih: <b className="text-slate-700">{formatTanggal(editData.scheduled_date)}</b></p>
-                        )}
+                        <InputTanggal value={editData.scheduled_date} required
+                            onChange={(v) => setEditData({...editData, scheduled_date: v})} />
                     </div>
                     <div className="space-y-2">
                         <Label>Waktu</Label>

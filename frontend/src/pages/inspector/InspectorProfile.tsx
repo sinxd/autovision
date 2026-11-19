@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Camera, Save, KeyRound, Loader2, BadgeCheck } from "lucide-react";
 import { toast } from "sonner";
 import api, { getFileUrl } from "@/lib/api";
+import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
 
 export default function InspectorProfile() {
   const { user, updateUser } = useAuth();
@@ -55,11 +56,12 @@ export default function InspectorProfile() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.phone.trim() !== "" && !teleponValid(formData.phone)) return toast.error(PESAN_TELEPON);
     setLoading(true);
     try {
       const res = await api.put('/auth/profile', {
         name: formData.name,
-        phone: formData.phone,
+        phone: normalisasiTelepon(formData.phone),
         avatar: formData.avatar
       });
       updateUser({ ...user, ...res.data });
@@ -128,10 +130,12 @@ export default function InspectorProfile() {
                 <div className="space-y-3 md:col-span-2">
                   <Label className="text-xs font-black text-slate-400 uppercase tracking-widest">Nomor HP / WhatsApp Kerja</Label>
                   <Input
+                    type="tel" inputMode="tel" placeholder="081234567890"
                     value={formData.phone}
                     onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
                     className="py-7 rounded-2xl bg-slate-50 border-none font-bold text-lg"
                   />
+                  {formData.phone.trim() !== "" && !teleponValid(formData.phone) && <p className="text-xs text-red-500 font-medium">{PESAN_TELEPON}</p>}
                 </div>
               </div>
 

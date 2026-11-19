@@ -20,7 +20,6 @@ import {
     ChevronLeft,
     Car,
     User,
-    Calendar as CalendarIcon,
     MapPin,
     ShieldCheck,
     Loader2
@@ -29,6 +28,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useSandbox } from "@/context/SandboxContext";
 import { useNotifications } from "@/context/NotificationContext";
 import { cn, formatTanggal } from "@/lib/utils";
+import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
+import { InputTanggal } from "@/components/shared/InputTanggal";
 import PublicNavbar from "@/components/layout/PublicNavbar";
 import LocationPicker from "@/components/shared/LocationPicker";
 import { motion, AnimatePresence } from "motion/react";
@@ -140,13 +141,15 @@ export default function CustomerNewBooking() {
         if (raw) {
             try {
                 const saved = JSON.parse(raw);
+                const phone = saved.phone || (user as any).phone || "";
                 setFormData(f => ({
                     ...f, ...saved,
                     fullName: saved.fullName || user.name || "",
-                    phone: saved.phone || (user as any).phone || "",
+                    phone,
                     email: saved.email || user.email || "",
                 }));
-                setStep(4);
+                // Nomor telepon belum valid -> kembali ke Data Diri dulu.
+                setStep(teleponValid(phone) ? 4 : 1);
             } catch { /* ignore */ }
             sessionStorage.removeItem("pendingBooking");
         }
@@ -213,7 +216,7 @@ export default function CustomerNewBooking() {
                 scheduled_time: formData.inspectionTime,
                 notes: formData.specialRequest,
                 vehicle_type: formData.vehicle_type,
-                contact_phone: formData.phone,
+                contact_phone: normalisasiTelepon(formData.phone),
             });
 
             toast.success("Booking berhasil dibuat!");
@@ -265,7 +268,7 @@ export default function CustomerNewBooking() {
     const isStepValid = () => {
         if (step === 1) {
             return formData.fullName.trim() !== "" &&
-                formData.phone.trim() !== "" &&
+                teleponValid(formData.phone) &&
                 formData.email.trim() !== "";
         }
         if (step === 2) {
@@ -336,8 +339,12 @@ export default function CustomerNewBooking() {
                                             <Input value={formData.fullName} onChange={(e) => updateForm("fullName", e.target.value)} placeholder="Masukkan nama sesuai KTP" className="py-6 rounded-xl" />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label>Nomor WhatsApp</Label>
-                                            <Input value={formData.phone} onChange={(e) => updateForm("phone", e.target.value)} placeholder="0812xxxx" className="py-6 rounded-xl" />
+                                            <Label>Nomor Telepon</Label>
+                                            <Input type="tel" inputMode="tel" value={formData.phone} onChange={(e) => updateForm("phone", e.target.value)} placeholder="081234567890"
+                                                aria-invalid={formData.phone.trim() !== "" && !teleponValid(formData.phone)} className="py-6 rounded-xl" />
+                                            {formData.phone.trim() !== "" && !teleponValid(formData.phone) && (
+                                                <p className="text-xs text-red-500 font-medium">{PESAN_TELEPON}</p>
+                                            )}
                                         </div>
                                         <div className="space-y-2 md:col-span-2">
                                             <Label>Email</Label>
@@ -558,13 +565,8 @@ export default function CustomerNewBooking() {
                                         </div>
                                         <div className="space-y-2">
                                             <Label className="text-sm font-bold text-slate-700">Tanggal Inspeksi</Label>
-                                            <div className="relative">
-                                                <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                                                <Input type="date" min={minDateStr} className="w-full pl-10 py-7 rounded-xl border-slate-200 bg-white shadow-sm focus-visible:ring-2 focus-visible:ring-blue-500/20" value={formData.inspectionDate} onChange={(e) => updateForm("inspectionDate", e.target.value)} />
-                                            </div>
-                                            {formData.inspectionDate && (
-                                                <p className="text-xs text-slate-500 mt-1">Tanggal dipilih: <b className="text-slate-700">{formatTanggal(formData.inspectionDate)}</b></p>
-                                            )}
+                                            <InputTanggal min={minDateStr} value={formData.inspectionDate} onChange={(v) => updateForm("inspectionDate", v)}
+                                                className="h-auto py-4 px-3 gap-3 rounded-xl border-slate-200 bg-white shadow-sm" />
                                             {formData.inspectionDate !== "" && formData.inspectionDate < minDateStr && (
                                                 <p className="text-xs text-red-500 font-medium mt-1">
                                                     {sandbox
