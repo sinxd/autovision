@@ -243,6 +243,12 @@ const paymentCallback = async (req, res) => {
     });
     res.status(200).send('OK');
   } catch (error) {
+    // Notifikasi untuk transaksi yang tidak ada di Midtrans (mis. notifikasi uji dari dashboard
+    // dengan order fiktif) dibalas 200 agar tidak dikirim ulang; tidak ada data yang diubah.
+    if (String(error?.httpStatusCode) === '404') {
+      console.warn(`Midtrans callback diabaikan: transaksi ${req.body?.order_id || '-'} tidak ditemukan.`);
+      return res.status(200).send('OK');
+    }
     console.error('Midtrans Callback Error:', error);
     res.status(500).json({ message: 'Webhook error: ' + error.message });
   }
