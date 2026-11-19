@@ -101,6 +101,7 @@ export default function App() {
                   <Route path="diagram" element={<AdminDiagram />} />
                   <Route path="bookings" element={<AdminBookings />} />
                   <Route path="bookings/:id" element={<AdminBookings />} />
+                  <Route path="bookings/:bookingId/report" element={<CustomerInspectionReport peran="admin" />} />
                   <Route path="report" element={<AdminReport />} />
                   <Route path="claims" element={<AdminClaims />} />
                   <Route path="refunds" element={<AdminRefunds />} />

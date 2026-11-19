@@ -172,7 +172,14 @@ export default function CustomerBooking() {
                                               Bayar sebelum {formatTanggalJam(booking.payment_deadline, { short: true })}
                                           </p>
                                       )}
-                                      <Link to={`/customer/booking/${booking.id}`} className="mt-4">
+                                      {booking.status === 'completed' && (
+                                          <Link to={`/customer/booking/${booking.id}/report`} className="mt-4">
+                                              <Button className="w-full rounded-xl bg-blue-600 hover:bg-blue-700 font-bold">
+                                                  Lihat Hasil Inspeksi
+                                              </Button>
+                                          </Link>
+                                      )}
+                                      <Link to={`/customer/booking/${booking.id}`} className={booking.status === 'completed' ? 'mt-2' : 'mt-4'}>
                                           {belumLunas(booking) ? (
                                               <Button className="w-full rounded-xl bg-blue-600 hover:bg-blue-700 font-bold">
                                                   Lihat &amp; Bayar

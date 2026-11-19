@@ -512,7 +512,7 @@ function tinggiKartu(doc, item) {
   const photoList = (item.images || []).slice(0, 6).map((im) => {
     const url = typeof im === 'string' ? im : (im && im.url);
     const caption = typeof im === 'string' ? '' : ((im && im.caption) || '');
-    return { path: resolveImagePath(url), caption: s(caption) };
+    return { path: resolveImagePath(url), caption: caption ? String(caption) : '' };
   }).filter((x) => x.path);
   const capRowH  = photoList.some((p) => p.caption && p.caption.trim().length > 0) ? 14 : 0;
   const hasNote  = item.note && item.note.trim().length > 0;
@@ -536,7 +536,7 @@ function drawChecklist(doc, items, title, y) {
     const photoList = (item.images || []).slice(0, 6).map((im) => {
       const url = typeof im === 'string' ? im : (im && im.url);
       const caption = typeof im === 'string' ? '' : ((im && im.caption) || '');
-      return { path: resolveImagePath(url), caption: s(caption) };
+      return { path: resolveImagePath(url), caption: caption ? String(caption) : '' };
     }).filter((x) => x.path);
     const anyCaption  = photoList.some((p) => p.caption && p.caption.trim().length > 0);
     const capRowH     = anyCaption ? 14 : 0;

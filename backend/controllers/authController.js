@@ -321,6 +321,7 @@ const forgotPassword = async (req, res) => {
 const resetPassword = async (req, res) => {
   const { token, password } = req.body;
 
+  if (!token) return res.status(400).json({ message: 'Invalid or expired token' });
   const salahPassword = cekPassword(password);
   if (salahPassword) return res.status(400).json({ message: salahPassword });
 
@@ -384,6 +385,11 @@ const googleLogin = async (req, res) => {
     if (!email) {
       return res.status(400).json({ message: 'Email Google tidak tersedia.' });
     }
+    // Hanya email yang sudah diverifikasi Google yang boleh dipakai untuk masuk
+    // (mencegah pengambilalihan akun lewat email yang belum terbukti miliknya).
+    if (payload.email_verified === false) {
+      return res.status(401).json({ message: 'Email Google Anda belum terverifikasi.' });
+    }
 
     // 2. Cari user; kalau belum ada, buat akun customer baru
     const [users] = await db.execute('SELECT * FROM users WHERE email = ?', [email]);
@@ -393,7 +399,8 @@ const googleLogin = async (req, res) => {
       // Password acak (tidak dipakai untuk login Google, tapi kolom NOT NULL)
       const randomPass = await bcrypt.hash(`google-${Date.now()}-${Math.random()}`, 10);
       const [result] = await db.execute(
-        'INSERT INTO users (name, email, password, role, avatar) VALUES (?, ?, ?, ?, ?)',
+        // Email sudah diverifikasi Google, jadi akun langsung terverifikasi.
+        'INSERT INTO users (name, email, password, role, avatar, is_verified) VALUES (?, ?, ?, ?, ?, 1)',
         [name, email, randomPass, 'customer', avatar]
       );
       const [newUsers] = await db.execute('SELECT * FROM users WHERE id = ?', [result.insertId]);
@@ -403,6 +410,11 @@ const googleLogin = async (req, res) => {
 
     if (!user.is_active) {
       return res.status(401).json({ message: 'Akun Anda dinonaktifkan.' });
+    }
+    // Akun lama yang mendaftar manual tapi belum klik tautan verifikasi:
+    // login Google membuktikan kepemilikan email, jadi tandai terverifikasi.
+    if (user.is_verified === 0) {
+      await db.execute('UPDATE users SET is_verified = 1, verification_token = NULL WHERE id = ?', [user.id]);
     }
 
     // 3. Balas dengan token aplikasi (sama seperti login biasa)

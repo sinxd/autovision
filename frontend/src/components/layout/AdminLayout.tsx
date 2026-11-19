@@ -52,11 +52,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-slate-50 flex">
       {/* Sidebar - Desktop */}
       <aside className="hidden lg:flex flex-col w-64 bg-[#060F24] bg-[radial-gradient(130%_130%_at_0%_0%,#1E3A8A_0%,#0B1B3B_55%,#060F24_100%)] text-white sticky top-0 h-screen">
-        <div className="p-8 flex justify-center border-b border-slate-800/50 mb-4">
+        <div className="px-8 py-6 flex justify-center border-b border-slate-800/50 mb-2 shrink-0">
           <img src={logo} alt="Auto Vision" className="h-10 w-auto brightness-0 invert" />
         </div>
 
-        <nav className="flex-1 px-4 py-4 space-y-1 overflow-y-auto">
+        {/* Scrollbar dibuat tipis & gelap (kelas sidebar-scroll) agar tidak tampil sebagai scrollbar putih bawaan */}
+        <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto sidebar-scroll">
           {sidebarItems.map((item) => {
             const isActive = location.pathname === item.href || location.pathname.startsWith(item.href + '/');
             return (
@@ -64,23 +65,23 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 key={item.href} 
                 to={item.href}
                 className={cn(
-                  "flex items-center justify-between px-4 py-3 rounded-xl transition-all duration-200 group",
+                  "flex items-center justify-between px-3 py-2.5 rounded-xl transition-all duration-200 group",
                   isActive 
                     ? "bg-blue-600 text-white shadow-lg shadow-blue-900/20" 
                     : "text-slate-400 hover:bg-slate-800 hover:text-white"
                 )}
               >
-                <div className="flex items-center gap-3">
-                  <item.icon size={20} />
-                  <span className="font-medium">{item.label}</span>
+                <div className="flex items-center gap-3 min-w-0">
+                  <item.icon size={20} className="shrink-0" />
+                  <span className="font-medium whitespace-nowrap truncate">{item.label}</span>
                 </div>
-                {isActive && <ChevronRight size={16} />}
+                {isActive && <ChevronRight size={16} className="shrink-0" />}
               </Link>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-800">
+        <div className="p-4 border-t border-slate-800 shrink-0">
           <Button 
             variant="ghost" 
             className="w-full justify-start text-red-400 hover:text-red-300 hover:bg-red-500/10 px-4"
@@ -110,7 +111,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </button>
         </div>
         
-        <nav className="flex-1 px-4 py-4 space-y-1">
+        <nav className="flex-1 px-4 py-4 space-y-1 overflow-y-auto sidebar-scroll">
           {sidebarItems.map((item) => {
             const isActive = location.pathname === item.href || location.pathname.startsWith(item.href + '/');
             return (

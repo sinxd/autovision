@@ -1,16 +1,22 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import CustomerLayout from "@/components/layout/CustomerLayout";
+import AdminLayout from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { 
     ChevronLeft, Camera, CheckCircle2, 
     ShieldCheck, Info, FileText, Download,
-    Award, Star, Activity, Settings, Loader2, Wrench, MapPin, Phone, TrendingUp, AlertTriangle, Car, Maximize2, Play, X
+    Award, Star, Activity, Settings, Loader2, Wrench, MapPin, Phone, TrendingUp, AlertTriangle, Car, Maximize2, Play,
+    Images, Video as IkonVideo, XCircle, Clock
 } from "lucide-react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import api, { getFileUrl } from "@/lib/api";
-import { formatTanggal } from "@/lib/utils";
+import { formatTanggal, formatTanggalJam } from "@/lib/utils";
+import { MediaLightbox, MediaThumb } from "@/components/shared/MediaLightbox";
+import { kumpulkanMediaInspeksi, kelompokkanMedia } from "@/lib/mediaInspeksi";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
@@ -76,7 +82,7 @@ const ReportItem = ({ label, status, note, images, video, onOpenMedia }: any) =>
             {note && <p className="text-sm text-slate-500 italic bg-slate-50 p-3 rounded-xl">"{note}"</p>}
             {images && images.length > 0 && (
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-                    {images.slice(0, 8).map((img: any, i: number) => {
+                    {images.map((img: any, i: number) => {
                         const url = typeof img === 'string' ? img : (img?.url || '');
                         const caption = typeof img === 'string' ? '' : (img?.caption || '');
                         return (
@@ -103,7 +109,7 @@ const ReportItem = ({ label, status, note, images, video, onOpenMedia }: any) =>
                     onClick={() => onOpenMedia?.({ type: 'video', src: getFileUrl(video), caption: `Video — ${label}` })}
                     className="group relative w-full rounded-xl overflow-hidden border bg-black block"
                 >
-                    <video src={getFileUrl(video)} className="w-full max-h-56 object-contain pointer-events-none" />
+                    <video src={`${getFileUrl(video)}#t=0.1`} preload="metadata" muted playsInline className="w-full max-h-56 object-contain pointer-events-none" />
                     <span className="absolute inset-0 bg-black/30 group-hover:bg-black/40 transition-colors flex items-center justify-center gap-2">
                         <span className="w-14 h-14 rounded-full bg-white/90 flex items-center justify-center shadow-lg">
                             <Play size={24} className="text-blue-600 ml-1" fill="currentColor" />
@@ -116,8 +122,16 @@ const ReportItem = ({ label, status, note, images, video, onOpenMedia }: any) =>
     );
 };
 
-export default function CustomerInspectionReport() {
+// Halaman hasil inspeksi lengkap. Dipakai customer (/customer/booking/:bookingId/report)
+// dan admin (/admin/bookings/:bookingId/report). Untuk admin ditambah status verifikasi
+// serta tombol Setujui / Kembalikan untuk Revisi, sehingga admin memeriksa foto & video
+// sebelum laporan dikirim ke customer.
+export default function CustomerInspectionReport({ peran = 'customer' }: { peran?: 'customer' | 'admin' }) {
     const { bookingId } = useParams();
+    const navigate = useNavigate();
+    const isAdmin = peran === 'admin';
+    const Layout = isAdmin ? AdminLayout : CustomerLayout;
+    const linkKembali = isAdmin ? `/admin/bookings/${bookingId}` : `/customer/booking/${bookingId}`;
     const rupiah = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(Number(n) || 0);
 
     // Mencocokkan bengkel dengan temuan inspeksi.
@@ -189,10 +203,26 @@ export default function CustomerInspectionReport() {
     const [diagramSettings, setDiagramSettings] = useState<Record<string, string>>({});
     const [blockedMsg, setBlockedMsg] = useState<string>("");
     const [payRequired, setPayRequired] = useState<boolean>(false);
-    const [lightbox, setLightbox] = useState<{ type: 'image' | 'video'; src: string; caption?: string } | null>(null);
     const [bodyView, setBodyView] = useState<string>('atas');
-    const openMedia = (m: { type: 'image' | 'video'; src: string; caption?: string }) => setLightbox(m);
+    const [tab, setTab] = useState<string>('overview');
 
+    // Seluruh foto & video laporan, untuk tab "Foto & Video" dan pratinjau layar penuh.
+    const semuaMedia = useMemo(
+        () => kumpulkanMediaInspeksi(inspection, booking?.vehicle_type === 'motor'),
+        [inspection, booking]
+    );
+    const [mediaIdx, setMediaIdx] = useState<number | null>(null);
+    const openMedia = (m: { type: 'image' | 'video'; src: string; caption?: string }) => {
+        const i = semuaMedia.findIndex((x) => x.type === m.type && x.src === m.src);
+        if (i >= 0) setMediaIdx(i);
+    };
+
+    // Verifikasi oleh admin
+    const [prosesVerifikasi, setProsesVerifikasi] = useState(false);
+    const [dialogRevisi, setDialogRevisi] = useState(false);
+    const [alasanRevisi, setAlasanRevisi] = useState('');
+
+    const [muatUlang, setMuatUlang] = useState(0);
     useEffect(() => {
         const fetchData = async () => {
             try {
@@ -253,9 +283,51 @@ export default function CustomerInspectionReport() {
             }
         };
         fetchData();
-    }, [bookingId]);
+    }, [bookingId, muatUlang]);
+
+    const setujui = async () => {
+        if (!inspection?.id) return;
+        setProsesVerifikasi(true);
+        try {
+            await api.post(`/inspections/${inspection.id}/verify`);
+            toast.success('Hasil inspeksi disetujui dan dikirim ke customer.');
+            setMuatUlang((x) => x + 1);
+        } catch (e: any) {
+            toast.error(e.response?.data?.message || 'Gagal memverifikasi.');
+        } finally {
+            setProsesVerifikasi(false);
+        }
+    };
+
+    const kembalikanRevisi = async () => {
+        if (!inspection?.id) return;
+        if (!alasanRevisi.trim()) { toast.warning('Isi catatan revisi untuk inspektor.'); return; }
+        setProsesVerifikasi(true);
+        try {
+            await api.post(`/inspections/${inspection.id}/reject`, { reason: alasanRevisi.trim() });
+            toast.success('Hasil dikembalikan ke inspektor untuk revisi.');
+            setDialogRevisi(false);
+            navigate(`/admin/bookings/${bookingId}`);
+        } catch (e: any) {
+            toast.error(e.response?.data?.message || 'Gagal mengembalikan hasil.');
+        } finally {
+            setProsesVerifikasi(false);
+        }
+    };
 
     if (loading) return <div className="h-screen flex items-center justify-center">Loading Report...</div>;
+    if (!inspection && isAdmin) return (
+        <AdminLayout>
+            <div className="max-w-lg mx-auto mt-20 text-center px-6">
+                <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 bg-slate-100 text-slate-500">
+                    <FileText size={40} />
+                </div>
+                <h2 className="text-2xl font-black text-slate-900 mb-3">Hasil Inspeksi Belum Ada</h2>
+                <p className="text-slate-500 leading-relaxed mb-8">Inspektor belum memulai atau belum menyimpan hasil inspeksi untuk booking ini.</p>
+                <Link to={linkKembali}><Button variant="outline" className="rounded-xl">Kembali ke Detail Booking</Button></Link>
+            </div>
+        </AdminLayout>
+    );
     if (!inspection) return (
         <CustomerLayout>
             <div className="max-w-lg mx-auto mt-20 text-center px-6">
@@ -315,17 +387,28 @@ export default function CustomerInspectionReport() {
         }
     };
 
+    const jmlFoto = semuaMedia.filter((m) => m.type === 'image').length;
+    const jmlVideo = semuaMedia.filter((m) => m.type === 'video').length;
+    const bukaTabMedia = () => {
+        setTab('media');
+        document.getElementById('tab-laporan')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
     return (
-        <CustomerLayout>
+        <Layout>
             <div className="max-w-5xl mx-auto pb-20">
-                <Link to={`/customer/booking/${bookingId}`} className="flex items-center text-slate-500 hover:text-blue-600 font-bold text-xs uppercase tracking-widest mb-6 group">
-                    <ChevronLeft size={16} className="mr-2 group-hover:-translate-x-1 transition-transform" /> Kembali ke Detail
+                <Link to={linkKembali} className="flex items-center text-slate-500 hover:text-blue-600 font-bold text-xs uppercase tracking-widest mb-6 group">
+                    <ChevronLeft size={16} className="mr-2 group-hover:-translate-x-1 transition-transform" /> {isAdmin ? 'Kembali ke Detail Booking' : 'Kembali ke Detail'}
                 </Link>
 
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
                     <div>
                         <div className="flex items-center gap-2 mb-3">
-                            <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 uppercase tracking-widest">Laporan Resmi</span>
+                            {inspection.status === 'completed' ? (
+                                <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 uppercase tracking-widest">Laporan Resmi</span>
+                            ) : (
+                                <span className="text-[10px] font-black text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 uppercase tracking-widest">Belum Diverifikasi</span>
+                            )}
                             <span className="text-[10px] font-black text-slate-500 bg-slate-100 px-2 py-0.5 rounded uppercase tracking-widest">{inspection.inspection_number}</span>
                         </div>
                         <h1 className="text-4xl font-black text-slate-900 tracking-tight">Hasil Inspeksi Kendaraan</h1>
@@ -342,6 +425,42 @@ export default function CustomerInspectionReport() {
                         }
                     </Button>
                 </div>
+
+                {/* Status verifikasi (khusus admin) */}
+                {isAdmin && inspection.status === 'pending_review' && (
+                    <div className="mb-8 rounded-3xl border-2 border-amber-200 bg-amber-50 p-6">
+                        <div className="flex items-center gap-2 text-amber-800 font-black text-lg">
+                            <ShieldCheck size={20} /> Menunggu Verifikasi Admin
+                        </div>
+                        <p className="text-sm text-amber-800/90 mt-1 leading-relaxed">
+                            Customer belum bisa melihat laporan ini. Periksa isi laporan beserta foto dan videonya,
+                            lalu setujui untuk dikirim ke customer atau kembalikan ke inspektor bila ada yang perlu diperbaiki.
+                        </p>
+                        <div className="flex flex-wrap gap-2 mt-4">
+                            <Button onClick={setujui} disabled={prosesVerifikasi} className="bg-green-600 hover:bg-green-700 rounded-xl font-bold gap-2">
+                                {prosesVerifikasi ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />} Setujui &amp; Kirim ke Customer
+                            </Button>
+                            <Button variant="outline" onClick={() => { setAlasanRevisi(''); setDialogRevisi(true); }} disabled={prosesVerifikasi}
+                                className="rounded-xl gap-2 bg-white border-red-200 text-red-600 hover:bg-red-50">
+                                <XCircle size={16} /> Kembalikan untuk Revisi
+                            </Button>
+                        </div>
+                    </div>
+                )}
+                {isAdmin && inspection.status === 'completed' && (
+                    <div className="mb-8 rounded-2xl border border-green-200 bg-green-50 px-5 py-4 text-sm text-green-800 flex items-start gap-2">
+                        <CheckCircle2 size={18} className="shrink-0 mt-0.5" />
+                        <span>
+                            <b>Sudah diverifikasi</b>{inspection.completed_at ? ` pada ${formatTanggalJam(inspection.completed_at)}` : ''}. Laporan ini sudah dapat dilihat customer.
+                        </span>
+                    </div>
+                )}
+                {isAdmin && inspection.status === 'in_progress' && (
+                    <div className="mb-8 rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-sm text-slate-700 flex items-start gap-2">
+                        <Clock size={18} className="shrink-0 mt-0.5" />
+                        <span><b>Masih dikerjakan inspektor.</b> Data di bawah adalah isian sementara dan belum dikirim untuk verifikasi.</span>
+                    </div>
+                )}
 
                 {/* Peringatan komponen kritis */}
                 {(() => {
@@ -407,17 +526,66 @@ export default function CustomerInspectionReport() {
                     </div>
                 </div>
 
-                <Tabs defaultValue="overview" className="space-y-8">
+                {semuaMedia.length > 0 && (
+                    <button type="button" onClick={bukaTabMedia}
+                        className="w-full mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 hover:bg-blue-50 px-5 py-4 text-left transition-colors">
+                        <span className="flex items-center gap-3">
+                            <span className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center"><Images size={20} /></span>
+                            <span>
+                                <span className="block font-black text-slate-900">Foto &amp; Video Inspeksi</span>
+                                <span className="block text-sm text-slate-500">
+                                    {jmlFoto} foto{jmlVideo > 0 ? ` · ${jmlVideo} video` : ''} — klik untuk melihat dan memperbesar
+                                </span>
+                            </span>
+                        </span>
+                        <span className="text-sm font-bold text-blue-600">Lihat semua →</span>
+                    </button>
+                )}
+
+                <Tabs value={tab} onValueChange={(v: any) => setTab(String(v))} className="space-y-8" id="tab-laporan">
                     {/* Di HP deretan tab digeser ke samping, tidak melebarkan halaman */}
                     <div className="overflow-x-auto overflow-y-hidden -mx-4 px-4 sm:mx-0 sm:px-0">
                     <TabsList className="bg-slate-100/50 p-1 rounded-2xl h-14 group-data-horizontal/tabs:h-14 w-max">
                         <TabsTrigger value="overview" className="rounded-xl px-5 sm:px-8 font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all">Ikhtisar</TabsTrigger>
+                        {semuaMedia.length > 0 && (
+                            <TabsTrigger value="media" className="rounded-xl px-5 sm:px-8 font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all">
+                                Foto &amp; Video ({semuaMedia.length})
+                            </TabsTrigger>
+                        )}
                         <TabsTrigger value="exterior" className="rounded-xl px-5 sm:px-8 font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all">Eksterior</TabsTrigger>
                         <TabsTrigger value="interior" className="rounded-xl px-5 sm:px-8 font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all">{booking?.vehicle_type === 'motor' ? "Instrumen & Kemudi" : "Interior"}</TabsTrigger>
                         <TabsTrigger value="engine" className="rounded-xl px-5 sm:px-8 font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all">Mesin</TabsTrigger>
                         <TabsTrigger value="kakikaki" className="rounded-xl px-5 sm:px-8 font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all">Kaki-kaki</TabsTrigger>
                     </TabsList>
                     </div>
+
+                    <TabsContent value="media" className="animate-in fade-in slide-in-from-bottom-4">
+                        <p className="text-sm text-slate-500 mb-6">
+                            <b className="text-slate-800">{jmlFoto} foto{jmlVideo > 0 ? ` · ${jmlVideo} video` : ''}</b> dari hasil inspeksi.
+                            Klik untuk memperbesar; gunakan tombol panah (atau geser di HP) untuk berpindah.
+                        </p>
+                        <div className="space-y-8">
+                            {kelompokkanMedia(semuaMedia).map(([grup, daftar]) => (
+                                <div key={grup}>
+                                    <h3 className="text-lg font-black text-slate-900 mb-3 flex items-center gap-2">
+                                        {grup}
+                                        <span className="text-xs font-bold text-slate-400">
+                                            {daftar.filter((d) => d.m.type === 'image').length} foto
+                                            {daftar.some((d) => d.m.type === 'video') && <> · <IkonVideo size={12} className="inline -mt-0.5" /> {daftar.filter((d) => d.m.type === 'video').length} video</>}
+                                        </span>
+                                    </h3>
+                                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
+                                        {daftar.map(({ m, i }) => (
+                                            <div key={i}>
+                                                <MediaThumb m={m} onClick={() => setMediaIdx(i)} className="w-full aspect-square" />
+                                                <p className="text-[10px] text-slate-500 mt-1 leading-tight text-center line-clamp-2">{m.caption}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </TabsContent>
 
                     <TabsContent value="overview" className="space-y-8 animate-in fade-in slide-in-from-bottom-4">
                         {/* Informasi Kendaraan */}
@@ -804,7 +972,7 @@ export default function CustomerInspectionReport() {
                         </h3>
                         <p className="text-slate-500 text-sm mb-3">
                             {useInspector
-                                ? `Daftar bengkel di ${booking?.city_name || 'kota Anda'} yang bidang keahliannya sesuai dengan temuan pada kendaraan Anda, dipilihkan oleh inspektor.`
+                                ? `Daftar bengkel di ${booking?.city_name || 'kota Anda'} yang bidang keahliannya sesuai dengan temuan pada ${isAdmin ? 'kendaraan ini' : 'kendaraan Anda'}, dipilihkan oleh inspektor.`
                                 : `Daftar bengkel di ${booking?.city_name || 'kota Anda'}, diurutkan menurut kesesuaian dengan bagian yang perlu perbaikan.`}
                         </p>
                         {/* AutoVision adalah pihak pemeriksa yang independen. Daftar ini
@@ -864,31 +1032,31 @@ export default function CustomerInspectionReport() {
                 })()}
             </div>
 
-            {lightbox && (
-                <div
-                    className="fixed inset-0 z-[999] bg-black/90 flex items-center justify-center p-4 animate-in fade-in"
-                    onClick={() => setLightbox(null)}
-                >
-                    <button
-                        type="button"
-                        onClick={() => setLightbox(null)}
-                        className="absolute top-5 right-5 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
-                        aria-label="Tutup"
-                    >
-                        <X size={22} />
-                    </button>
-                    <div className="max-w-5xl w-full max-h-[88vh] flex flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
-                        {lightbox.type === 'image' ? (
-                            <img src={lightbox.src} alt={lightbox.caption || ''} className="max-w-full max-h-[82vh] object-contain rounded-xl shadow-2xl" />
-                        ) : (
-                            <video src={lightbox.src} controls autoPlay className="max-w-full max-h-[82vh] rounded-xl shadow-2xl bg-black" />
-                        )}
-                        {lightbox.caption && (
-                            <p className="text-white/90 text-sm font-medium text-center bg-white/10 px-4 py-1.5 rounded-full">{lightbox.caption}</p>
-                        )}
-                    </div>
-                </div>
-            )}
-        </CustomerLayout>
+            <MediaLightbox items={semuaMedia} index={mediaIdx} onClose={() => setMediaIdx(null)} onChange={setMediaIdx} />
+
+            {/* Dialog kembalikan untuk revisi (admin) */}
+            <Dialog open={dialogRevisi} onOpenChange={setDialogRevisi}>
+                <DialogContent className="max-w-md rounded-2xl">
+                    <DialogHeader>
+                        <DialogTitle className="text-lg font-black text-red-600">Kembalikan untuk Revisi</DialogTitle>
+                        <DialogDescription>
+                            Laporan {inspection.inspection_number} dikembalikan ke inspektor. Tuliskan bagian yang perlu diperbaiki.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <Textarea
+                        value={alasanRevisi}
+                        onChange={(e) => setAlasanRevisi(e.target.value)}
+                        placeholder="Mis. Foto bagian mesin kurang jelas, mohon ambil ulang."
+                        className="rounded-xl min-h-[100px]"
+                    />
+                    <DialogFooter className="gap-2">
+                        <Button variant="outline" className="rounded-xl" onClick={() => setDialogRevisi(false)}>Batal</Button>
+                        <Button className="rounded-xl bg-red-600 hover:bg-red-700 gap-2" onClick={kembalikanRevisi} disabled={prosesVerifikasi}>
+                            {prosesVerifikasi ? <Loader2 size={16} className="animate-spin" /> : <XCircle size={16} />} Kembalikan
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </Layout>
     );
 }

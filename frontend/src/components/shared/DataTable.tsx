@@ -2,7 +2,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
-import { useState, useEffect, ReactNode } from "react";
+import { useState, useEffect, ReactNode, isValidElement } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface DataTableProps<T> {
@@ -22,6 +22,14 @@ interface DataTableProps<T> {
   // Opsional: baris dapat diklik (mis. membuka halaman detail).
   onRowClick?: (item: T) => void;
 }
+
+// Label kolom dalam bentuk teks, dipakai pada tampilan kartu (HP). Judul kolom yang
+// berupa menu (JudulMenu) membawa teksnya di prop `label`.
+const labelKolom = (header: ReactNode): string => {
+  if (typeof header === "string") return header;
+  if (isValidElement(header) && typeof (header.props as any)?.label === "string") return (header.props as any).label;
+  return "";
+};
 
 export function DataTable<T>({ columns, data, searchPlaceholder, searchKey, isLoading, resetKey, onRowClick }: DataTableProps<T>) {
   const [searchTerm, setSearchTerm] = useState("");
@@ -56,7 +64,54 @@ export function DataTable<T>({ columns, data, searchPlaceholder, searchKey, isLo
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* ── Tampilan HP (< 768px): setiap baris menjadi kartu agar tidak perlu geser ke samping ── */}
+      {columns.some((c) => typeof c.header !== "string" && isValidElement(c.header)) && (
+        // Menu urut/saring yang biasanya ada di judul kolom tetap tersedia di HP.
+        <div className="md:hidden px-4 py-3 border-b flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Urut &amp; saring</span>
+          {columns.filter((c) => typeof c.header !== "string" && isValidElement(c.header)).map((c, i) => (
+            <div key={i} className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-sm font-semibold text-slate-700">{c.header}</div>
+          ))}
+        </div>
+      )}
+      <div className="md:hidden divide-y">
+        {isLoading ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="p-4 space-y-2"><Skeleton className="h-5 w-2/3" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-1/2" /></div>
+          ))
+        ) : paginatedData.length > 0 ? (
+          paginatedData.map((item, idx) => {
+            const isi = (col: (typeof columns)[number]) => (col.cell ? col.cell(item) : String((item as any)[col.accessorKey] ?? "-"));
+            const aksi = columns.filter((c) => /^aksi$/i.test(labelKolom(c.header).trim()));
+            const lain = columns.filter((c) => !aksi.includes(c));
+            const [judul, ...rinci] = lain;
+            return (
+              <div key={idx} className={`p-4 space-y-3 ${onRowClick ? 'cursor-pointer active:bg-slate-50' : ''}`}
+                   onClick={onRowClick ? () => onRowClick(item) : undefined}>
+                {judul && <div className="min-w-0">{isi(judul)}</div>}
+                {rinci.length > 0 && (
+                  <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 text-sm">
+                    {rinci.map((col, i) => (
+                      <div key={i} className="contents">
+                        <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-400 pt-0.5">{labelKolom(col.header) || "\u00a0"}</dt>
+                        <dd className="min-w-0 break-words">{isi(col)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {aksi.map((col, i) => (
+                  <div key={i} className="pt-1 flex flex-wrap gap-2">{isi(col)}</div>
+                ))}
+              </div>
+            );
+          })
+        ) : (
+          <div className="text-center py-12 text-slate-500">Data tidak ditemukan</div>
+        )}
+      </div>
+
+      {/* ── Tampilan layar lebar: tabel ── */}
+      <div className="hidden md:block overflow-x-auto">
         <Table>
           <TableHeader className="bg-slate-50/50">
             <TableRow>
@@ -102,7 +157,7 @@ export function DataTable<T>({ columns, data, searchPlaceholder, searchKey, isLo
       </div>
 
       {totalPages > 1 && (
-        <div className="p-4 border-t flex items-center justify-between">
+        <div className="p-4 border-t flex flex-col sm:flex-row items-center justify-between gap-3">
           <span className="text-sm text-slate-500">Menampilkan {startIndex + 1} - {Math.min(startIndex + itemsPerPage, filteredData.length)} dari {filteredData.length} data</span>
           <div className="flex gap-2">
             <Button 
