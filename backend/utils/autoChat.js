@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const { teruskanPesanChat } = require('./realtime');
+const { formatTanggal } = require('./tanggal');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pesan chat otomatis.
@@ -76,9 +77,7 @@ async function sapaanInspektor(bookingId, inspectorId) {
     );
     if (pernah.length > 0) return;
 
-    const tgl = b.scheduled_date
-      ? new Date(b.scheduled_date).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-      : '-';
+    const tgl = b.scheduled_date ? formatTanggal(b.scheduled_date) : '-';
     const jam = String(b.scheduled_time || '').substring(0, 5);
 
     const pesan =

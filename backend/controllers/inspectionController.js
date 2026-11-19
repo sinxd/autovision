@@ -5,6 +5,7 @@ const { logActivity } = require('../utils/activityLog');
 const { creditInspectorEarning } = require('./walletController');
 const { isSandbox } = require('../utils/sandbox');
 const { simpanDenganNomorBaru } = require('../utils/nomorUrut');
+const { formatTanggal } = require('../utils/tanggal');
 
 // Nama kendaraan untuk notifikasi/email. Booking berbasis paket tidak punya
 // merek/model, jadi pakai identitas yang diisi inspektor, lalu nama paket.
@@ -83,12 +84,12 @@ const startInspection = async (req, res) => {
       const diffDays = Math.round((sched - today) / 86400000); // >0: masih akan datang
       if (diffDays > 0) {
         return res.status(400).json({
-          message: `Inspeksi hanya bisa dimulai pada tanggal jadwal: ${sched.toLocaleDateString('id-ID')}.`
+          message: `Inspeksi hanya bisa dimulai pada tanggal jadwal: ${formatTanggal(booking.scheduled_date)}.`
         });
       }
       if (diffDays < 0) {
         return res.status(400).json({
-          message: `Jadwal inspeksi (${sched.toLocaleDateString('id-ID')}) sudah terlewat. Hubungi admin untuk penjadwalan ulang.`
+          message: `Jadwal inspeksi (${formatTanggal(booking.scheduled_date)}) sudah terlewat. Hubungi admin untuk penjadwalan ulang.`
         });
       }
     }

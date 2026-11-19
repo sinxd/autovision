@@ -5,9 +5,9 @@ import { StatusBadge, PaymentBadge, labelMetodeBayar } from "@/components/shared
 import { Button } from "@/components/ui/button";
 import {
     UserPlus, Calendar as CalendarIcon, MapPin, Loader2, Phone, Car, Clock, ShieldCheck, XCircle, FileText,
-    ArrowLeft, User, Mail, CreditCard, AlertTriangle, ExternalLink, Star, Info, CalendarClock
+    ArrowLeft, User, Mail, CreditCard, AlertTriangle, ExternalLink, Star, Info, CalendarClock, Images, Download
 } from "lucide-react";
-import { useState, useEffect, type ReactNode, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { useState, useEffect, useMemo, type ReactNode, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { cn, formatTanggal, formatTanggalJam, formatJam } from "@/lib/utils";
 import {
@@ -31,6 +31,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import api from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MediaLightbox, MediaThumb } from "@/components/shared/MediaLightbox";
+import { kumpulkanMediaInspeksi } from "@/lib/mediaInspeksi";
 
 // Nama kendaraan untuk tampilan & pencarian: merek/model dari booking, bila kosong
 // diambil dari laporan inspeksi (mis. paket "Motor Sport" -> "Yamaha R25"), lalu nama paket.
@@ -199,11 +201,14 @@ export default function AdminBookings() {
   const [editData, setEditData] = useState({ scheduled_date: '', scheduled_time: '', inspector_id: '', status: '', payment_status: '', reschedule_reason: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Verifikasi hasil inspeksi
-  const [isVerifyDialogOpen, setIsVerifyDialogOpen] = useState(false);
-  const [verifyInspection, setVerifyInspection] = useState<any>(null);
-  const [rejectReason, setRejectReason] = useState("");
-  const [verifyLoading, setVerifyLoading] = useState(false);
+  // Hasil inspeksi pada halaman detail (ringkasan + pratinjau foto/video).
+  // Verifikasi dilakukan di halaman hasil lengkap /admin/bookings/:id/report.
+  const [hasilDetail, setHasilDetail] = useState<any>(null);
+  const [mediaIdx, setMediaIdx] = useState<number | null>(null);
+  const mediaDetail = useMemo(
+    () => kumpulkanMediaInspeksi(hasilDetail, detail?.vehicle_type === 'motor'),
+    [hasilDetail, detail]
+  );
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -229,6 +234,14 @@ export default function AdminBookings() {
     try {
       const res = await api.get(`/bookings/${detailId}`);
       setDetail(res.data);
+      // Hasil inspeksi hanya ada setelah inspektor memulai inspeksi.
+      if (['in_progress', 'pending_review', 'completed'].includes(res.data?.status)) {
+        api.get(`/inspections/booking/${detailId}`)
+          .then((r) => setHasilDetail(r.data))
+          .catch(() => setHasilDetail(null));
+      } else {
+        setHasilDetail(null);
+      }
     } catch (error: any) {
       setDetail(null);
       toast.error(error.response?.data?.message || "Gagal memuat detail booking.");
@@ -328,20 +341,6 @@ export default function AdminBookings() {
     setIsAssignDialogOpen(true);
   };
 
-  // Buka dialog verifikasi: ambil hasil inspeksi untuk booking ini
-  const openVerifyModal = async (b: any) => {
-    setSelectedBooking(b);
-    setVerifyInspection(null);
-    setRejectReason("");
-    setIsVerifyDialogOpen(true);
-    try {
-      const res = await api.get(`/inspections/booking/${b.id}`);
-      setVerifyInspection(res.data);
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Gagal memuat hasil inspeksi.");
-    }
-  };
-
   // (#14) Admin mengunduh PDF hasil inspeksi (boleh untuk pending_review & completed).
   const downloadReport = async (inspectionId: number) => {
     try {
@@ -363,44 +362,6 @@ export default function AdminBookings() {
     }
   };
 
-  const handleVerify = async () => {
-    if (!verifyInspection) return;
-    setVerifyLoading(true);
-    try {
-      await api.post(`/inspections/${verifyInspection.id}/verify`);
-      toast.success("Hasil inspeksi diverifikasi. Kustomer telah diberi tahu.");
-      setIsVerifyDialogOpen(false);
-      segarkan();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Gagal memverifikasi.");
-    } finally {
-      setVerifyLoading(false);
-    }
-  };
-
-  const handleReject = async () => {
-    if (!verifyInspection) return;
-    if (!rejectReason.trim()) {
-      return toast.warning("Mohon isi alasan/catatan revisi untuk inspektor.");
-    }
-    setVerifyLoading(true);
-    try {
-      await api.post(`/inspections/${verifyInspection.id}/reject`, { reason: rejectReason.trim() });
-      toast.success("Hasil dikembalikan ke inspektor untuk revisi.");
-      setIsVerifyDialogOpen(false);
-      segarkan();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Gagal menolak.");
-    } finally {
-      setVerifyLoading(false);
-    }
-  };
-
-  const gradeLabel = (g: string) => {
-    const map: Record<string, string> = { A: "A — Sangat Baik", B: "B — Baik", C: "C — Sedang", D: "D — Kurang", E: "E — Buruk" };
-    return g ? (map[g] || g) : "-";
-  };
-
   // Tombol tindakan utama sesuai langkah booking (dipakai di tabel dan halaman detail).
   const TombolLangkah = ({ b, besar = false }: { b: any; besar?: boolean }) => {
     const l = langkahOf(b);
@@ -417,7 +378,7 @@ export default function AdminBookings() {
       </Button>
     );
     if (l === 'verifikasi') return (
-      <Button size="sm" className={cn(ukuran, "bg-amber-500 hover:bg-amber-600 gap-2")} onClick={henti(() => openVerifyModal(b))}>
+      <Button size="sm" className={cn(ukuran, "bg-amber-500 hover:bg-amber-600 gap-2")} onClick={henti(() => navigate(`/admin/bookings/${b.id}/report`))}>
         <ShieldCheck size={14} /> {besar ? 'Verifikasi Hasil' : 'Verifikasi'}
       </Button>
     );
@@ -585,9 +546,14 @@ export default function AdminBookings() {
           <p className="text-sm mt-1 opacity-90">{l.ket}</p>
           <div className="flex flex-wrap gap-2 mt-4">
             <TombolLangkah b={b} besar />
+            {adaHasil && b.status === 'completed' && (
+              <Button variant="outline" className="h-10 gap-2 bg-white" onClick={() => navigate(`/admin/bookings/${b.id}/report`)}>
+                <FileText size={16} /> Lihat Hasil Inspeksi
+              </Button>
+            )}
             {adaHasil && (
               <Button variant="outline" className="h-10 gap-2 bg-white" onClick={() => viewReportByBooking(b.id)}>
-                <FileText size={16} /> Lihat Hasil Inspeksi (PDF)
+                <Download size={16} /> Unduh PDF
               </Button>
             )}
             {bisaUbahJadwal && langkahOf(b) !== 'jadwal_ulang' && (
@@ -663,6 +629,58 @@ export default function AdminBookings() {
           </div>
 
           <div className="space-y-6">
+            {hasilDetail && String(hasilDetail.booking_id) === String(b.id) && (() => {
+              const h = hasilDetail;
+              const STATUS_HASIL: Record<string, [string, string]> = {
+                in_progress: ['Masih dikerjakan inspektor', 'text-violet-600'],
+                pending_review: ['Menunggu verifikasi admin', 'text-orange-600'],
+                completed: ['Sudah diverifikasi — terlihat oleh customer', 'text-green-600'],
+              };
+              const [ketStatus, warna] = STATUS_HASIL[h.status] || [h.status, 'text-slate-600'];
+              const jmlFoto = mediaDetail.filter((m) => m.type === 'image').length;
+              const jmlVideo = mediaDetail.filter((m) => m.type === 'video').length;
+              const tampil = mediaDetail.slice(0, 7);
+              const sisa = mediaDetail.length - tampil.length;
+              return (
+                <Kartu judul="Hasil Inspeksi" ikon={FileText}>
+                  <Baris label="No. inspeksi"><span className="font-mono text-xs">{h.inspection_number}</span></Baris>
+                  <Baris label="Status"><span className={warna}>{ketStatus}</span></Baris>
+                  {h.overall_score && (
+                    <Baris label="Skor keseluruhan">
+                      {h.overall_score}
+                      <span className="text-slate-400 font-medium"> · Eks {h.exterior_score || '-'} · Int {h.interior_score || '-'} · Mesin {h.engine_score || '-'} · Kaki {h.kakikaki_score || '-'}</span>
+                    </Baris>
+                  )}
+                  {Number(h.estimated_price) > 0 && <Baris label="Estimasi harga">{rupiah(h.estimated_price)}</Baris>}
+                  <div className="py-3">
+                    <p className="text-sm text-slate-500 mb-2 flex items-center gap-1.5">
+                      <Images size={14} /> {jmlFoto} foto{jmlVideo > 0 ? ` · ${jmlVideo} video` : ''}
+                      {mediaDetail.length > 0 && <span className="text-slate-400">— klik untuk memperbesar</span>}
+                    </p>
+                    {mediaDetail.length > 0 ? (
+                      <div className="grid grid-cols-4 gap-2">
+                        {tampil.map((m, i) => (
+                          <div key={i}><MediaThumb m={m} onClick={() => setMediaIdx(i)} className="w-full aspect-square" /></div>
+                        ))}
+                        {sisa > 0 && (
+                          <button type="button" onClick={() => setMediaIdx(tampil.length)}
+                            className="w-full aspect-square rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-black text-sm">
+                            +{sisa}
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-sm italic text-slate-400">Belum ada foto atau video.</p>
+                    )}
+                    <Button className={cn("w-full mt-3 rounded-xl gap-2", h.status === 'pending_review' ? "bg-amber-500 hover:bg-amber-600" : "bg-blue-600 hover:bg-blue-700")}
+                      onClick={() => navigate(`/admin/bookings/${b.id}/report`)}>
+                      {h.status === 'pending_review' ? <><ShieldCheck size={16} /> Periksa &amp; Verifikasi Hasil Lengkap</> : <><FileText size={16} /> Buka Hasil Lengkap</>}
+                    </Button>
+                  </div>
+                </Kartu>
+              );
+            })()}
+
             <Kartu judul="Pembayaran" ikon={CreditCard}>
               <Baris label="Biaya inspeksi">{rupiah(b.inspection_price)}</Baris>
               <Baris label="Status"><PaymentBadge status={b.payment_status} /></Baris>
@@ -964,6 +982,9 @@ export default function AdminBookings() {
                                 required 
                             />
                         </div>
+                        {editData.scheduled_date && (
+                            <p className="text-xs text-slate-500">Tanggal dipilih: <b className="text-slate-700">{formatTanggal(editData.scheduled_date)}</b></p>
+                        )}
                     </div>
                     <div className="space-y-2">
                         <Label>Waktu</Label>
@@ -1086,97 +1107,8 @@ export default function AdminBookings() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Verifikasi Hasil Inspeksi */}
-      <Dialog open={isVerifyDialogOpen} onOpenChange={setIsVerifyDialogOpen}>
-        <DialogContent className="max-w-lg rounded-2xl">
-            <DialogHeader>
-                <DialogTitle className="text-xl font-black flex items-center gap-2">
-                    <ShieldCheck size={22} className="text-amber-500" /> Verifikasi Hasil Inspeksi
-                </DialogTitle>
-                <DialogDescription>
-                    Periksa hasil inspeksi {selectedBooking?.booking_number} sebelum dikirim ke kustomer.
-                </DialogDescription>
-            </DialogHeader>
+      <MediaLightbox items={mediaDetail} index={mediaIdx} onClose={() => setMediaIdx(null)} onChange={setMediaIdx} />
 
-            {!verifyInspection ? (
-                <div className="py-10 flex justify-center">
-                    <Loader2 className="animate-spin text-slate-400" size={28} />
-                </div>
-            ) : (
-                <div className="space-y-4 py-2 max-h-[55vh] overflow-y-auto">
-                    {/* Ringkasan skor */}
-                    <div className="grid grid-cols-2 gap-3">
-                        <div className="bg-slate-50 rounded-xl p-3">
-                            <p className="text-[10px] uppercase font-bold text-slate-400 mb-1">Skor Keseluruhan</p>
-                            <p className="text-lg font-black text-slate-800">{gradeLabel(verifyInspection.overall_score)}</p>
-                        </div>
-                        <div className="bg-slate-50 rounded-xl p-3">
-                            <p className="text-[10px] uppercase font-bold text-slate-400 mb-1">Estimasi Harga</p>
-                            <p className="text-lg font-black text-slate-800">
-                                {verifyInspection.estimated_price
-                                    ? new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(verifyInspection.estimated_price)
-                                    : "-"}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-3">
-                        {[
-                            { label: "Interior", val: verifyInspection.interior_score },
-                            { label: "Eksterior", val: verifyInspection.exterior_score },
-                            { label: "Mesin", val: verifyInspection.engine_score },
-                        ].map((s) => (
-                            <div key={s.label} className="border border-slate-100 rounded-xl p-3 text-center">
-                                <p className="text-[10px] uppercase font-bold text-slate-400 mb-1">{s.label}</p>
-                                <p className="text-xl font-black text-blue-600">{s.val || "-"}</p>
-                            </div>
-                        ))}
-                    </div>
-
-                    {verifyInspection.notes && (
-                        <div className="bg-slate-50 rounded-xl p-3">
-                            <p className="text-[10px] uppercase font-bold text-slate-400 mb-1">Catatan Inspektor</p>
-                            <p className="text-sm text-slate-700">{verifyInspection.notes}</p>
-                        </div>
-                    )}
-
-                    <Button variant="outline" className="w-full rounded-xl gap-2" onClick={() => downloadReport(verifyInspection.id)}>
-                        <FileText size={16} /> Lihat Laporan Lengkap (PDF)
-                    </Button>
-
-                    {/* Alasan revisi (untuk tolak) */}
-                    <div className="space-y-2 pt-2 border-t">
-                        <Label className="text-sm font-bold text-slate-700">Catatan revisi (wajib jika menolak)</Label>
-                        <Textarea
-                            placeholder="Mis. Foto bagian mesin kurang jelas, mohon ambil ulang."
-                            className="rounded-xl bg-slate-50 border-slate-200 min-h-[70px]"
-                            value={rejectReason}
-                            onChange={(e) => setRejectReason(e.target.value)}
-                        />
-                    </div>
-                </div>
-            )}
-
-            <DialogFooter className="flex gap-2 sm:gap-2">
-                <Button
-                    variant="outline"
-                    className="flex-1 rounded-xl border-red-200 text-red-600 hover:bg-red-50 gap-2"
-                    onClick={handleReject}
-                    disabled={verifyLoading || !verifyInspection}
-                >
-                    <XCircle size={16} /> Tolak / Revisi
-                </Button>
-                <Button
-                    className="flex-1 bg-green-600 hover:bg-green-700 rounded-xl font-bold gap-2"
-                    onClick={handleVerify}
-                    disabled={verifyLoading || !verifyInspection}
-                >
-                    {verifyLoading ? <Loader2 className="animate-spin" size={16} /> : <ShieldCheck size={16} />}
-                    Setujui
-                </Button>
-            </DialogFooter>
-        </DialogContent>
-      </Dialog>
       <Dialog open={!!cancelTarget} onOpenChange={(o) => { if (!o) setCancelTarget(null); }}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>

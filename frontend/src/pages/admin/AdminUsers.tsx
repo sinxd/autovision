@@ -36,6 +36,8 @@ import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { formatTanggal } from "@/lib/utils";
+import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
+import SyaratPassword from "@/components/shared/SyaratPassword";
 
 export default function AdminUsers() {
   const [activeTab, setActiveTab] = useState("all");
@@ -139,7 +141,7 @@ export default function AdminUsers() {
   const handleResetPassword = async (id: string, name: string) => {
     const input = await promptDialog({
       title: `Reset Password — ${name}`,
-      description: "Ketik password baru (min. 6 karakter), atau kosongkan untuk membuat password acak.",
+      description: "Ketik password baru (minimal 8 karakter, mengandung huruf, angka, dan karakter khusus), atau kosongkan untuk membuat password acak.",
       placeholder: "Password baru (opsional)",
       confirmText: "Reset Password",
     });
@@ -183,6 +185,10 @@ export default function AdminUsers() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if ((!editingUser || formData.password) && !passwordValid(formData.password)) {
+        toast.error(PESAN_PASSWORD);
+        return;
+    }
     setIsSubmitting(true);
     try {
         if (editingUser) {
@@ -372,15 +378,15 @@ export default function AdminUsers() {
       />
 
       {/* Ringkasan: jawaban atas pertanyaan pertama admin tiap membuka halaman ini */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         {[
           { label: "Customer", value: jumlah.customer, icon: UsersIcon, warna: "text-slate-700 bg-slate-100" },
           { label: "Inspektor", value: jumlah.inspector, icon: ClipboardList, warna: "text-blue-700 bg-blue-100" },
           { label: "Akun nonaktif", value: jumlah.nonaktif, icon: UserX, warna: "text-amber-700 bg-amber-100" },
         ].map((k) => (
           <Card key={k.label} className="border-none shadow-sm rounded-2xl">
-            <CardContent className="p-3 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-4">
-              <div className={cn("h-9 w-9 sm:h-11 sm:w-11 rounded-xl flex items-center justify-center shrink-0", k.warna)}>
+            <CardContent className="p-5 flex items-center gap-4">
+              <div className={cn("h-11 w-11 rounded-xl flex items-center justify-center shrink-0", k.warna)}>
                 <k.icon size={20} />
               </div>
               <div>
@@ -523,6 +529,7 @@ export default function AdminUsers() {
                             autoComplete="new-password"
                             required={!editingUser}
                         />
+                        {(!editingUser || formData.password) && <SyaratPassword password={formData.password} />}
                     </div>
                 </div>
                 <DialogFooter className="pt-4">

@@ -8,6 +8,8 @@ try { ({ creditInspectorEarning } = require('./walletController')); } catch (e) 
 const { sendEmail, emailTemplate, jadwalEmail, linkWeb } = require('../utils/sendEmail');
 const { logActivity } = require('../utils/activityLog');
 const bcrypt = require('bcryptjs');
+const { cekPassword, buatPasswordAcak } = require('../utils/password');
+const { formatTanggal } = require('../utils/tanggal');
 const { buatRefundUntukPembatalan } = require('./refundController');
 
 // @desc    Update booking schedule or assignment
@@ -304,7 +306,7 @@ const updateBookingAdmin = async (req, res) => {
         await db.execute(
           'INSERT INTO notifications (user_id, title, message, type, booking_id) VALUES (?, ?, ?, ?, ?)',
           [bkSched.customer_id, 'Usulan Jadwal Ulang',
-           `Admin mengusulkan jadwal baru untuk booking ${bkSched.booking_number}: ${tglBaru || tglLama} pukul ${jamBaru || jamLama}. Mohon konfirmasi persetujuan Anda.`,
+           `Admin mengusulkan jadwal baru untuk booking ${bkSched.booking_number}: ${formatTanggal(tglBaru || tglLama)} pukul ${jamBaru || jamLama}. Mohon konfirmasi persetujuan Anda.`,
            'warning', booking_id]
         );
       } catch (e) { console.error('[notify reschedule]', e.message); }
@@ -536,9 +538,8 @@ const createUser = async (req, res) => {
     if (!['customer', 'inspector', 'admin'].includes(role)) {
       return res.status(400).json({ message: 'Role tidak valid.' });
     }
-    if (String(password || '').length < 6) {
-      return res.status(400).json({ message: 'Password minimal 6 karakter.' });
-    }
+    const salahPassword = cekPassword(password);
+    if (salahPassword) return res.status(400).json({ message: salahPassword });
     const [existing] = await db.execute('SELECT id FROM users WHERE email = ?', [email]);
     if (existing.length > 0) return res.status(400).json({ message: 'Email already exists' });
 
@@ -572,8 +573,9 @@ const updateUser = async (req, res) => {
     if (Number(userId) === Number(req.user.id) && role !== 'admin') {
       return res.status(400).json({ message: 'Anda tidak dapat mengubah role akun Anda sendiri.' });
     }
-    if (password && String(password).length < 6) {
-      return res.status(400).json({ message: 'Password minimal 6 karakter.' });
+    if (password) {
+      const salahPassword = cekPassword(password);
+      if (salahPassword) return res.status(400).json({ message: salahPassword });
     }
     // Kota bertugas hanya berlaku untuk inspektor.
     let query = 'UPDATE users SET name = ?, email = ?, role = ?, phone = ?, city_id = ?';
@@ -793,8 +795,9 @@ const resetUserPassword = async (req, res) => {
   try {
     const id = req.params.id;
     let newPass = (req.body.password || '').toString().trim();
-    if (!newPass) newPass = 'AV' + Math.random().toString(36).slice(-6); // generate bila kosong
-    if (newPass.length < 6) return res.status(400).json({ message: 'Password minimal 6 karakter.' });
+    if (!newPass) newPass = buatPasswordAcak(); // generate bila kosong (selalu memenuhi aturan password)
+    const salahPassword = cekPassword(newPass);
+    if (salahPassword) return res.status(400).json({ message: salahPassword });
     const salt = await bcrypt.genSalt(10);
     const hash = await bcrypt.hash(newPass, salt);
     const [r] = await db.execute('UPDATE users SET password = ? WHERE id = ?', [hash, id]);

@@ -5,35 +5,41 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-// Format tanggal "YYYY-MM-DD" (atau ISO) ke Bahasa Indonesia TANPA konversi
-// timezone, supaya tanggal tidak mundur (mis. 29 jadi 28/26).
-const BULAN_ID = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
-const HARI_ID = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+// Format tanggal tampilan DD/MM/YYYY (permintaan 20 Nov 2026), mis. "24/11/2026".
+// Nilai dari server berupa string WIB ("YYYY-MM-DD" / "YYYY-MM-DD HH:MM:SS") dan dibaca apa adanya
+// TANPA konversi timezone, supaya tanggal tidak mundur. Nilai ISO berzona (akhiran Z/offset) atau
+// objek Date diubah ke zona Asia/Jakarta. Parameter opts dipertahankan agar pemanggil lama tetap
+// berjalan, tetapi formatnya kini selalu DD/MM/YYYY (tanpa nama hari/bulan).
+type BagianTanggal = { y: string; mo: string; d: string; jam: string | null };
 
-export function formatTanggal(value?: string | null, opts?: { weekday?: boolean; short?: boolean }) {
-  if (!value) return "-";
-  // Ambil bagian tanggal saja (buang waktu / 'T...').
-  const datePart = String(value).split("T")[0].split(" ")[0];
-  const m = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return value;
-  const y = Number(m[1]), mo = Number(m[2]) - 1, d = Number(m[3]);
-  const namaBulan = opts?.short ? BULAN_ID[mo].slice(0, 3) : BULAN_ID[mo];
-  let out = `${d} ${namaBulan} ${y}`;
-  if (opts?.weekday) {
-    // hitung nama hari tanpa pengaruh timezone (pakai UTC)
-    const hari = HARI_ID[new Date(Date.UTC(y, mo, d)).getUTCDay()];
-    out = `${hari}, ${out}`;
+function bagianTanggal(value: string | Date): BagianTanggal | null {
+  if (!(value instanceof Date)) {
+    const s = String(value).trim();
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?$/);
+    if (m) return { y: m[1], mo: m[2], d: m[3], jam: m[4] ? `${m[4]}:${m[5]}` : null };
+    value = new Date(s);
   }
-  return out;
+  if (isNaN(value.getTime())) return null;
+  const p: Record<string, string> = {};
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(value).forEach((x) => { p[x.type] = x.value; });
+  return { y: p.year, mo: p.month, d: p.day, jam: `${p.hour}:${p.minute}` };
 }
 
-// Format waktu "YYYY-MM-DD HH:MM:SS" dari server (sudah WIB, dateStrings) menjadi
-// "16 November 2026, 01:25 WIB" tanpa konversi timezone.
-export function formatTanggalJam(value?: string | null, opts?: { weekday?: boolean; short?: boolean }) {
+export function formatTanggal(value?: string | Date | null, _opts?: { weekday?: boolean; short?: boolean }) {
   if (!value) return "-";
-  const jam = String(value).match(/[T ](\d{2}):(\d{2})/);
-  const tgl = formatTanggal(value, opts);
-  return jam ? `${tgl}, ${jam[1]}:${jam[2]} WIB` : tgl;
+  const b = bagianTanggal(value);
+  return b ? `${b.d}/${b.mo}/${b.y}` : String(value);
+}
+
+// "2026-11-16 01:25:33" -> "16/11/2026 01:25 WIB" (tanpa jam bila nilainya hanya tanggal).
+export function formatTanggalJam(value?: string | Date | null, _opts?: { weekday?: boolean; short?: boolean }) {
+  if (!value) return "-";
+  const b = bagianTanggal(value);
+  if (!b) return String(value);
+  return b.jam ? `${b.d}/${b.mo}/${b.y} ${b.jam} WIB` : `${b.d}/${b.mo}/${b.y}`;
 }
 
 // Format jam "HH:MM:SS" (kolom TIME) menjadi "10:00 WIB".

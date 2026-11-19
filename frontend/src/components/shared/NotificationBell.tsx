@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { useNotifications } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn, formatTanggal } from "@/lib/utils";
 import { Bell } from "lucide-react";
 import {
   DropdownMenu,
@@ -92,7 +92,7 @@ export default function NotificationBell() {
                   <p className="text-sm font-bold text-slate-900 leading-tight mb-1">{notif.title}</p>
                   <p className="text-xs text-slate-500 leading-normal">{notif.message}</p>
                   <p className="text-[10px] text-slate-400 mt-2 font-medium uppercase">
-                    {new Date(notif.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+                    {formatTanggal(notif.created_at)}
                   </p>
                 </div>
               </div>

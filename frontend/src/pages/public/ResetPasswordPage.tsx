@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { KeyRound, Loader2, CheckCircle2 } from "lucide-react";
 import api from "@/lib/api";
+import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
+import SyaratPassword from "@/components/shared/SyaratPassword";
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -26,6 +28,10 @@ export default function ResetPasswordPage() {
         return;
     }
 
+    if (!passwordValid(password)) {
+      toast.error(PESAN_PASSWORD);
+      return;
+    }
     if (password !== confirmPassword) {
       toast.error("Password tidak cocok.");
       return;
@@ -76,6 +82,7 @@ export default function ResetPasswordPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     required
                   />
+                  <SyaratPassword password={password} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="confirmPassword">Konfirmasi Password</Label>

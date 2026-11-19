@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Eye, Trash2, Loader2, Mail, Calendar } from "lucide-react";
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
+import { formatTanggalJam } from "@/lib/utils";
 import { toast } from "sonner";
 import {
     Dialog,
@@ -69,13 +70,7 @@ export default function AdminContacts() {
         <div className="flex items-center gap-2 text-slate-600 font-medium">
           <Calendar size={14} className="text-slate-400" />
           <span className="text-sm">
-            {new Date(msg.created_at).toLocaleDateString('id-ID', {
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit'
-            })}
+            {formatTanggalJam(msg.created_at)}
           </span>
         </div>
       )
@@ -164,14 +159,7 @@ export default function AdminContacts() {
                 <div className="col-span-2 pt-2 border-t">
                   <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Tanggal Masuk</p>
                   <p className="font-medium text-slate-700">
-                    {new Date(selectedMessage.created_at).toLocaleDateString('id-ID', {
-                      weekday: 'long',
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    })} WIB
+                    {formatTanggalJam(selectedMessage.created_at)}
                   </p>
                 </div>
               </div>

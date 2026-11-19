@@ -13,13 +13,15 @@ import {
   ShieldCheck, FileText, Wrench,
 } from "lucide-react";
 import logo from "@/assets/logo.png";
+import { passwordSchema } from "@/lib/password";
+import SyaratPassword from "@/components/shared/SyaratPassword";
 
 const registerSchema = z.object({
   fullName: z.string().min(3, { message: "Nama lengkap minimal 3 karakter" }),
   email: z.string().email({ message: "Format email tidak valid" }),
   phone: z.string().min(10, { message: "Nomor HP minimal 10 karakter" }),
-  password: z.string().min(6, { message: "Password minimal 6 karakter" }),
-  confirmPassword: z.string().min(6, { message: "Konfirmasi password minimal 6 karakter" }),
+  password: passwordSchema,
+  confirmPassword: z.string().min(1, { message: "Konfirmasi password wajib diisi" }),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Password tidak cocok",
   path: ["confirmPassword"],
@@ -49,6 +51,7 @@ export default function RegisterPage() {
   const {
     register: formRegister,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -199,6 +202,7 @@ export default function RegisterPage() {
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+              <SyaratPassword password={watch("password") || ""} />
               {errors.password && <p className="text-xs font-medium text-red-500">{errors.password.message}</p>}
             </div>
 

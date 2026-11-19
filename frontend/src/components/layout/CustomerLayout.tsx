@@ -8,7 +8,7 @@ import {
     Settings, ChevronDown
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn, formatTanggal } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import logo from "@/assets/logo.png";
 import {
@@ -129,7 +129,7 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
                                                 <p className="text-sm font-bold text-slate-900 leading-tight mb-1">{notif.title}</p>
                                                 <p className="text-xs text-slate-500 leading-normal">{notif.message}</p>
                                                 <p className="text-[10px] text-slate-400 mt-2 font-medium uppercase">
-                                                    {new Date(notif.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+                                                    {formatTanggal(notif.created_at)}
                                                 </p>
                                             </div>
                                         </div>

@@ -17,7 +17,7 @@ import GoogleLoginButton from "@/components/auth/GoogleLoginButton";
 
 const loginSchema = z.object({
   email: z.string().email({ message: "Format email tidak valid" }),
-  password: z.string().min(6, { message: "Password minimal 6 karakter" }),
+  password: z.string().min(1, { message: "Password wajib diisi" }), // aturan 8 karakter berlaku saat membuat password baru
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;

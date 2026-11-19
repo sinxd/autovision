@@ -562,6 +562,9 @@ export default function CustomerNewBooking() {
                                                 <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                                                 <Input type="date" min={minDateStr} className="w-full pl-10 py-7 rounded-xl border-slate-200 bg-white shadow-sm focus-visible:ring-2 focus-visible:ring-blue-500/20" value={formData.inspectionDate} onChange={(e) => updateForm("inspectionDate", e.target.value)} />
                                             </div>
+                                            {formData.inspectionDate && (
+                                                <p className="text-xs text-slate-500 mt-1">Tanggal dipilih: <b className="text-slate-700">{formatTanggal(formData.inspectionDate)}</b></p>
+                                            )}
                                             {formData.inspectionDate !== "" && formData.inspectionDate < minDateStr && (
                                                 <p className="text-xs text-red-500 font-medium mt-1">
                                                     {sandbox

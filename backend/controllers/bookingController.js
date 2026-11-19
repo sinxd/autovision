@@ -3,6 +3,7 @@ const { sendEmail, emailTemplate, jadwalEmail, rupiahEmail, linkWeb } = require(
 const { hitungKebijakanRefund, buatRefundUntukPembatalan } = require('./refundController');
 const { isSandbox } = require('../utils/sandbox');
 const { simpanDenganNomorBaru } = require('../utils/nomorUrut');
+const { formatTanggal } = require('../utils/tanggal');
 const { BATAS_BAYAR_MENIT, sqlBatasBayar, jamBatasBayarBaru } = require('../utils/batasBayar');
 
 // @desc    Create new booking
@@ -734,10 +735,10 @@ const startInspection = async (req, res) => {
       const toDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
       const diffDays = Math.round((toDay(bk.scheduled_date) - toDay(new Date())) / 86400000);
       if (diffDays > 0) {
-        return res.status(400).json({ message: `Inspeksi hanya bisa dimulai pada tanggal jadwal: ${toDay(bk.scheduled_date).toLocaleDateString('id-ID')}.` });
+        return res.status(400).json({ message: `Inspeksi hanya bisa dimulai pada tanggal jadwal: ${formatTanggal(bk.scheduled_date)}.` });
       }
       if (diffDays < 0) {
-        return res.status(400).json({ message: `Jadwal (${toDay(bk.scheduled_date).toLocaleDateString('id-ID')}) sudah terlewat. Hubungi admin untuk jadwal ulang.` });
+        return res.status(400).json({ message: `Jadwal (${formatTanggal(bk.scheduled_date)}) sudah terlewat. Hubungi admin untuk jadwal ulang.` });
       }
     }
     if (bk.status !== 'completed' && bk.status !== 'pending_review') {
@@ -832,7 +833,7 @@ const acceptReschedule = async (req, res) => {
       [statusPulih, booking_id]
     );
 
-    const jadwalBaru = `${String(bk.pending_date).split('T')[0]} pukul ${String(bk.pending_time || '').substring(0, 5)}`;
+    const jadwalBaru = `${formatTanggal(bk.pending_date)} pukul ${String(bk.pending_time || '').substring(0, 5)}`;
 
     const [admins] = await db.execute("SELECT id FROM users WHERE role = 'admin'");
     for (const a of admins) {

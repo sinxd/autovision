@@ -7,30 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Camera, Save, KeyRound, Loader2, FlaskConical } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
-import { useSandbox } from "@/context/SandboxContext";
+import { Camera, Save, KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
+import SyaratPassword from "@/components/shared/SyaratPassword";
 
 export default function AdminProfile() {
   const { user, updateUser } = useAuth();
-  const { sandbox, setSandbox } = useSandbox();
-  const [savingSandbox, setSavingSandbox] = useState(false);
-
-  const toggleSandbox = async (aktif: boolean) => {
-    setSavingSandbox(true);
-    try {
-      await setSandbox(aktif);
-      toast.success(aktif
-        ? "Mode sandbox menyala: booking hari ini, mulai inspeksi kapan saja, dan simulasi bayar aktif."
-        : "Mode sandbox dimatikan. Aturan normal berlaku kembali.");
-    } catch (e: any) {
-      toast.error(e.response?.data?.message || "Gagal mengubah mode sandbox.");
-    } finally {
-      setSavingSandbox(false);
-    }
-  };
   const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
   const [isSubmittingPass, setIsSubmittingPass] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -101,6 +85,9 @@ export default function AdminProfile() {
 
   const handleSavePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!passwordValid(passwordData.newPassword)) {
+        return toast.error(PESAN_PASSWORD);
+    }
     if (passwordData.newPassword !== passwordData.confirmPassword) {
         return toast.error("Konfirmasi password baru tidak cocok.");
     }
@@ -225,6 +212,7 @@ export default function AdminProfile() {
                                     onChange={e => setPasswordData({...passwordData, newPassword: e.target.value})}
                                     required
                                 />
+                                <SyaratPassword password={passwordData.newPassword} />
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="confirm-pass">Konfirmasi Password Baru</Label>
@@ -243,28 +231,6 @@ export default function AdminProfile() {
                             Ganti Password
                         </Button>
                     </form>
-                </CardContent>
-            </Card>
-
-            {/* Mode Sandbox: untuk uji coba & demo, sengaja tidak ditaruh di dashboard */}
-            <Card className={`border-none shadow-sm ${sandbox ? "ring-1 ring-amber-200 bg-amber-50/40" : ""}`}>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <FlaskConical size={18} className={sandbox ? "text-amber-600" : "text-slate-400"} /> Mode Pengujian (Sandbox)
-                    </CardTitle>
-                    <CardDescription>
-                        Untuk uji coba dan demo: booking bisa untuk hari ini, inspeksi bisa dimulai kapan saja,
-                        dan customer bisa mensimulasikan pembayaran tanpa Midtrans. Matikan kembali setelah selesai.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4">
-                        <div className="leading-tight">
-                            <p className="font-bold text-slate-700">{sandbox ? "Menyala" : "Mati"}</p>
-                            <p className="text-xs text-slate-500">{sandbox ? "Aturan tanggal & pembayaran dilonggarkan" : "Aturan normal berlaku"}</p>
-                        </div>
-                        <Switch checked={sandbox} disabled={savingSandbox} onCheckedChange={(v: boolean) => toggleSandbox(v)} />
-                    </div>
                 </CardContent>
             </Card>
       </div>

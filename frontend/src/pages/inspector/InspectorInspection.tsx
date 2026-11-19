@@ -21,7 +21,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { RupiahInput } from "@/components/shared/RupiahInput";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { cn } from "@/lib/utils";
+import { cn, formatTanggal } from "@/lib/utils";
 import { decodeWMI } from "@/data/wmi";
 import api, { getFileUrl } from "@/lib/api";
 import { saveDraft, markSynced, getPendingDrafts } from "@/lib/offlineDraft";
@@ -1705,7 +1705,7 @@ export default function InspectorInspection() {
                                     <div className="mt-3 rounded-xl border-2 border-amber-200 bg-amber-50 p-3">
                                         <p className="text-sm font-black text-amber-700">⚠️ Kendaraan ini sudah pernah diinspeksi {vinHistory.count}×</p>
                                         <p className="text-xs text-amber-600 mt-0.5">
-                                            Terakhir: {new Date(vinHistory.items[0].created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                            Terakhir: {formatTanggal(vinHistory.items[0].created_at)}
                                             {vinHistory.items[0].overall_score ? ` · Skor ${vinHistory.items[0].overall_score}` : ''}
                                             {vinHistory.items[0].brand ? ` · ${vinHistory.items[0].brand} ${vinHistory.items[0].model || ''}` : ''}
                                         </p>

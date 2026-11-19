@@ -10,6 +10,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Camera, Save, KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
+import SyaratPassword from "@/components/shared/SyaratPassword";
 
 export default function CustomerProfile() {
   const { user, updateUser } = useAuth();
@@ -73,6 +75,9 @@ export default function CustomerProfile() {
 
   const handleSavePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!passwordValid(passwordData.newPassword)) {
+        return toast.error(PESAN_PASSWORD);
+    }
     if (passwordData.newPassword !== passwordData.confirmPassword) {
         return toast.error("Konfirmasi password baru tidak cocok!");
     }
@@ -200,6 +205,7 @@ export default function CustomerProfile() {
                                         onChange={(e) => setPasswordData(prev => ({ ...prev, newPassword: e.target.value }))}
                                         className="py-6 rounded-xl bg-slate-50/50" 
                                     />
+                                    <SyaratPassword password={passwordData.newPassword} />
                                 </div>
                                 <div className="space-y-2">
                                     <Label className="text-sm font-bold text-slate-700">Konfirmasi Password Baru</Label>

@@ -4,6 +4,7 @@ import { DataTable } from "@/components/shared/DataTable";
 import { Activity, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
+import { formatTanggalJam } from "@/lib/utils";
 
 export default function AdminActivityLog() {
   const [logs, setLogs] = useState<any[]>([]);
@@ -25,11 +26,7 @@ export default function AdminActivityLog() {
     fetchLogs();
   }, []);
 
-  const formatDate = (d: string) =>
-    new Date(d).toLocaleString("id-ID", {
-      day: "numeric", month: "short", year: "numeric",
-      hour: "2-digit", minute: "2-digit",
-    });
+  const formatDate = (d: string) => formatTanggalJam(d);
 
   const columns = [
     {

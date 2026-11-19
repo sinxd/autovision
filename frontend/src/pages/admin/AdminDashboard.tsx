@@ -1,12 +1,15 @@
 import AdminLayout from "@/components/layout/AdminLayout";
-import { formatTanggal } from "@/lib/utils";
+import { formatTanggal, formatTanggalJam } from "@/lib/utils";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import {
   Users, UserCheck, BookOpen, Clock,
-  CheckCircle2, Loader2
+  CheckCircle2, Loader2, FlaskConical
 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { toast } from "sonner";
+import { useSandbox } from "@/context/SandboxContext";
 import {
   LineChart, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer,
@@ -25,7 +28,22 @@ export default function AdminDashboard() {
   const [data, setData] = useState<any>(null);
   const [recentBookings, setRecentBookings] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  // Mode Sandbox diatur dari halaman Profil admin agar tidak ikut tampil di dashboard.
+  const { sandbox, setSandbox } = useSandbox();
+  const [savingSandbox, setSavingSandbox] = useState(false);
+
+  const toggleSandbox = async (aktif: boolean) => {
+    setSavingSandbox(true);
+    try {
+      await setSandbox(aktif);
+      toast.success(aktif
+        ? "Mode sandbox menyala: booking hari ini, mulai inspeksi kapan saja, dan simulasi bayar aktif."
+        : "Mode sandbox dimatikan. Aturan normal berlaku kembali.");
+    } catch (e: any) {
+      toast.error(e.response?.data?.message || "Gagal mengubah mode sandbox.");
+    } finally {
+      setSavingSandbox(false);
+    }
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -71,9 +89,22 @@ export default function AdminDashboard() {
       <PageHeader
         title="Ringkasan Dashboard"
         subtitle="Pantau aktivitas inspeksi dan statistik bisnis Anda."
+        actions={
+          <div
+            className={`px-4 py-2.5 rounded-xl border flex items-center gap-3 text-sm ${sandbox ? "bg-amber-50 border-amber-200" : "bg-white"}`}
+            title="Untuk uji coba & screenshot: booking bisa hari ini, inspeksi bisa dimulai kapan saja, dan customer bisa simulasi bayar tanpa Midtrans."
+          >
+            <FlaskConical size={16} className={sandbox ? "text-amber-600" : "text-slate-400"} />
+            <div className="leading-tight">
+              <p className="font-bold text-slate-700">Mode Sandbox</p>
+              <p className="text-[11px] text-slate-500">{sandbox ? "Menyala — aturan tanggal & pembayaran dilonggarkan" : "Mati — aturan normal"}</p>
+            </div>
+            <Switch checked={sandbox} disabled={savingSandbox} onCheckedChange={(v: boolean) => toggleSandbox(v)} />
+          </div>
+        }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
         {data?.summary.map((stat: any, i: number) => {
           const Icon = iconMap[stat.title] || BookOpen;
           const st = styleMap[stat.title] || { soft: "bg-slate-100 text-slate-600", bar: "bg-slate-400" };
@@ -144,7 +175,7 @@ export default function AdminDashboard() {
                   <div>
                     <p className="text-sm font-medium text-slate-900 leading-none">{act.title}</p>
                     <p className="text-xs text-slate-500 mt-1">{act.message}</p>
-                    <p className="text-[10px] text-slate-400 mt-2 font-medium uppercase">{new Date(act.created_at).toLocaleString()}</p>
+                    <p className="text-[10px] text-slate-400 mt-2 font-medium uppercase">{formatTanggalJam(act.created_at)}</p>
                   </div>
                 </div>
               ))}
@@ -230,32 +261,27 @@ export default function AdminDashboard() {
           <Table>
             <TableHeader className="bg-slate-50/50">
               <TableRow>
-                <TableHead className="font-bold py-4 hidden md:table-cell">No. Booking</TableHead>
+                <TableHead className="font-bold py-4">No. Booking</TableHead>
                 <TableHead className="font-bold">Customer</TableHead>
-                <TableHead className="font-bold hidden md:table-cell">Mobil</TableHead>
-                <TableHead className="font-bold hidden md:table-cell">Kota</TableHead>
-                <TableHead className="font-bold hidden md:table-cell">Waktu Booking</TableHead>
+                <TableHead className="font-bold">Mobil</TableHead>
+                <TableHead className="font-bold">Kota</TableHead>
+                <TableHead className="font-bold">Waktu Booking</TableHead>
                 <TableHead className="font-bold text-center">Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {recentBookings.map((booking) => (
                 <TableRow key={booking.id} className="hover:bg-slate-50/50 transition-colors">
-                  <TableCell className="font-medium text-blue-600 hidden md:table-cell">{booking.booking_number}</TableCell>
-                  <TableCell className="font-medium">
-                    <span className="md:hidden block text-xs font-semibold text-blue-600">{booking.booking_number}</span>
-                    {booking.customer_name}
-                    {/* Di HP kolom kendaraan disembunyikan; tampilkan ringkas di bawah nama */}
-                    <span className="md:hidden block text-xs text-slate-500 font-normal">{booking.brand_name || booking.category_name || ''} {booking.model_name || ''}</span>
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">
+                  <TableCell className="font-medium text-blue-600">{booking.booking_number}</TableCell>
+                  <TableCell className="font-medium">{booking.customer_name}</TableCell>
+                  <TableCell>
                     <div className="flex flex-col">
                       <span className="font-medium text-slate-900">{booking.brand_name || booking.category_name || 'Kendaraan'} {booking.model_name || ''}</span>
                       <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">{[booking.car_year, booking.car_color].filter(Boolean).join(' • ') || booking.category_name || '-'}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="hidden md:table-cell">{booking.city_name}</TableCell>
-                  <TableCell className="hidden md:table-cell">{booking.created_at ? new Date(booking.created_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'}</TableCell>
+                  <TableCell>{booking.city_name}</TableCell>
+                  <TableCell>{formatTanggalJam(booking.created_at)}</TableCell>
                   <TableCell className="text-center">
                     <StatusBadge status={booking.status} />
                   </TableCell>

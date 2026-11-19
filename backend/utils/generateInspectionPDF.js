@@ -45,21 +45,10 @@ const CW  = PW - PM * 2;
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const s      = (v) => (v === null || v === undefined || v === '') ? '-' : String(v);
 const rupiah = (n) => (!n || Number(n) === 0) ? null : 'Rp ' + Number(n).toLocaleString('id-ID');
-const tgl    = (d) => {
-  if (!d) return '-';
-  try { const dt = new Date(d); return isNaN(dt) ? String(d) : dt.toLocaleDateString('id-ID', { day:'2-digit', month:'long', year:'numeric' }); }
-  catch { return String(d); }
-};
-const tglJam = (d) => {
-  if (!d) return '-';
-  try {
-    const dt = new Date(d);
-    if (isNaN(dt)) return String(d);
-    const tanggal = dt.toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' });
-    const jam = dt.toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' });
-    return `${tanggal}, ${jam}`;
-  } catch { return String(d); }
-};
+// Tanggal DD/MM/YYYY (permintaan 20 Nov 2026), lihat utils/tanggal.js
+const { formatTanggal, formatTanggalJam } = require('./tanggal');
+const tgl    = (d) => (d ? formatTanggal(d) : '-');
+const tglJam = (d) => (d ? formatTanggalJam(d) : '-');
 const parse  = (v, fb = []) => {
   if (v == null) return fb;
   if (typeof v === 'string') { try { return JSON.parse(v); } catch { return fb; } }
@@ -523,7 +512,7 @@ function tinggiKartu(doc, item) {
   const photoList = (item.images || []).slice(0, 6).map((im) => {
     const url = typeof im === 'string' ? im : (im && im.url);
     const caption = typeof im === 'string' ? '' : ((im && im.caption) || '');
-    return { path: resolveImagePath(url), caption: caption ? String(caption) : '' };
+    return { path: resolveImagePath(url), caption: s(caption) };
   }).filter((x) => x.path);
   const capRowH  = photoList.some((p) => p.caption && p.caption.trim().length > 0) ? 14 : 0;
   const hasNote  = item.note && item.note.trim().length > 0;
@@ -547,7 +536,7 @@ function drawChecklist(doc, items, title, y) {
     const photoList = (item.images || []).slice(0, 6).map((im) => {
       const url = typeof im === 'string' ? im : (im && im.url);
       const caption = typeof im === 'string' ? '' : ((im && im.caption) || '');
-      return { path: resolveImagePath(url), caption: caption ? String(caption) : '' };
+      return { path: resolveImagePath(url), caption: s(caption) };
     }).filter((x) => x.path);
     const anyCaption  = photoList.some((p) => p.caption && p.caption.trim().length > 0);
     const capRowH     = anyCaption ? 14 : 0;

@@ -97,17 +97,13 @@ const KONTAK = {
 
 const F = 'font-family:Arial,Helvetica,sans-serif;';
 
-// Format tanggal/jam untuk isi email, tanpa konversi zona waktu:
-// ('2026-11-18', '10:00:00') -> 'Rabu, 18 November 2026, pukul 10:00 WIB'
-const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-const HARI = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+// Format tanggal/jam untuk isi email (DD/MM/YYYY), tanpa konversi zona waktu:
+// ('2026-11-18', '10:00:00') -> '18/11/2026, pukul 10:00 WIB'
+const { formatTanggal } = require('./tanggal');
 function jadwalEmail(tanggal, jam) {
-  const m = String(tanggal || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return String(tanggal || '-');
-  const [y, mo, d] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
-  const hari = HARI[new Date(Date.UTC(y, mo, d)).getUTCDay()];
+  if (!tanggal) return '-';
   const j = String(jam || '').slice(0, 5);
-  return `${hari}, ${d} ${BULAN[mo]} ${y}${j ? `, pukul ${j} WIB` : ''}`;
+  return `${formatTanggal(tanggal)}${j ? `, pukul ${j} WIB` : ''}`;
 }
 // Teks dari pengguna (alamat, alasan, dsb.) di-escape agar tidak dianggap HTML.
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

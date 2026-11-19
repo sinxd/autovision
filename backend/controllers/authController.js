@@ -2,7 +2,8 @@ const db = require('../config/db');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const generateToken = require('../utils/generateToken');
-const { sendEmail, emailTemplate } = require('../utils/sendEmail');
+const { sendEmail, emailTemplate, linkWeb } = require('../utils/sendEmail');
+const { cekPassword } = require('../utils/password');
 
 // Google OAuth verifier (fail-safe: kalau library belum diinstall, fitur login
 // Google dinonaktifkan tanpa membuat server crash)
@@ -16,8 +17,38 @@ try {
 // @desc    Register a new user
 // @route   POST /api/auth/register
 // @access  Public
+// Email "Selamat Datang" (permintaan 20 Nov 2026): dikirim setelah email berhasil diverifikasi
+// (daftar dengan email) atau saat akun baru dibuat lewat login Google. Gagal kirim tidak
+// menggagalkan proses login/verifikasi.
+async function kirimEmailSelamatDatang(user, caraMasuk) {
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: 'Selamat Datang di AutoVision',
+      html: emailTemplate({
+        title: 'Selamat Datang di AutoVision',
+        name: user.name,
+        lines: [
+          'Terima kasih telah bergabung. Akun AutoVision Anda sudah aktif dan siap digunakan.',
+          'Melalui AutoVision, Anda dapat memesan inspeksi mobil maupun motor bekas, membayar secara online, lalu '
+            + 'menerima laporan kondisi kendaraan lengkap dengan foto dan video langsung di website.',
+        ],
+        info: [['Email akun', user.email], ['Masuk dengan', caraMasuk]],
+        button: { label: 'Pesan Inspeksi Pertama', url: linkWeb('/customer/booking/new') },
+        afterLines: ['Jika ada pertanyaan, hubungi kami melalui halaman Kontak Kami di website AutoVision.'],
+        footerNote: 'Email ini dikirim karena alamat email Anda baru saja didaftarkan di AutoVision.',
+      }),
+    });
+  } catch (e) {
+    console.error('[email] selamat datang gagal:', e.message);
+  }
+}
+
 const registerUser = async (req, res) => {
   const { name, email, password, phone } = req.body;
+
+  const salahPassword = cekPassword(password);
+  if (salahPassword) return res.status(400).json({ message: salahPassword });
 
   try {
     // Check if user exists
@@ -184,6 +215,9 @@ const updateUserPassword = async (req, res) => {
   const { currentPassword, newPassword } = req.body;
   const userId = req.user.id;
 
+  const salahPassword = cekPassword(newPassword);
+  if (salahPassword) return res.status(400).json({ message: salahPassword });
+
   try {
     const [users] = await db.execute('SELECT password FROM users WHERE id = ?', [userId]);
     const user = users[0];
@@ -287,6 +321,9 @@ const forgotPassword = async (req, res) => {
 const resetPassword = async (req, res) => {
   const { token, password } = req.body;
 
+  const salahPassword = cekPassword(password);
+  if (salahPassword) return res.status(400).json({ message: salahPassword });
+
   try {
     const [resets] = await db.execute(
       'SELECT * FROM password_resets WHERE token = ? AND expires_at > NOW()',
@@ -361,6 +398,7 @@ const googleLogin = async (req, res) => {
       );
       const [newUsers] = await db.execute('SELECT * FROM users WHERE id = ?', [result.insertId]);
       user = newUsers[0];
+      kirimEmailSelamatDatang(user, 'Akun Google');   // tidak ditunggu agar login tetap cepat
     }
 
     if (!user.is_active) {
@@ -401,6 +439,7 @@ const verifyEmail = async (req, res) => {
       'UPDATE users SET is_verified = 1, verification_token = NULL WHERE id = ?',
       [user.id]
     );
+    if (user.role === 'customer') kirimEmailSelamatDatang(user, 'Email dan password');
 
     // Langsung login: kembalikan token agar user tidak perlu login ulang
     res.json({
