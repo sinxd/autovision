@@ -5,11 +5,17 @@ const { sqlBatasBayar, waktuMidtrans } = require('../utils/batasBayar');
 
 // Initialize Snap client
 const getSnapInstance = () => {
-  return new midtransClient.Snap({
+  const snap = new midtransClient.Snap({
     isProduction: false,
     serverKey: process.env.MIDTRANS_SERVER_KEY,
     clientKey: process.env.MIDTRANS_CLIENT_KEY
   });
+  // URL notifikasi dikirim di setiap transaksi (header X-Override-Notification), sehingga tidak
+  // bergantung pada pengaturan di dashboard Midtrans. Diisi lewat MIDTRANS_NOTIFICATION_URL di .env.
+  if (process.env.MIDTRANS_NOTIFICATION_URL) {
+    snap.httpClient.http_client.defaults.headers.common['X-Override-Notification'] = process.env.MIDTRANS_NOTIFICATION_URL;
+  }
+  return snap;
 };
 
 // Notifikasi "pembayaran berhasil" ke customer & admin (sekali per booking).
