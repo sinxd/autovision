@@ -11,6 +11,7 @@ const bcrypt = require('bcryptjs');
 const { cekPassword, buatPasswordAcak } = require('../utils/password');
 const { formatTanggal } = require('../utils/tanggal');
 const { cekTelepon } = require('../utils/telepon');
+const { nonaktifkanKotaTanpaInspektor } = require('../utils/kotaLayanan');
 const { buatRefundUntukPembatalan } = require('./refundController');
 
 // @desc    Update booking schedule or assignment
@@ -519,6 +520,7 @@ const toggleUserStatus = async (req, res) => {
     
     const newStatus = !users[0].is_active;
     await db.execute('UPDATE users SET is_active = ? WHERE id = ?', [newStatus, req.params.id]);
+    await nonaktifkanKotaTanpaInspektor();
     
     res.json({ message: `User status updated to ${newStatus ? 'active' : 'inactive'}` });
   } catch (error) {
@@ -597,6 +599,7 @@ const updateUser = async (req, res) => {
     params.push(userId);
 
     await db.execute(query, params);
+    await nonaktifkanKotaTanpaInspektor(); // inspektor pindah kota / ganti role
     res.json({ message: 'User updated successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -627,6 +630,7 @@ const deleteUser = async (req, res) => {
     // Bersihkan data transient (notifikasi) lalu hapus
     try { await db.execute('DELETE FROM notifications WHERE user_id = ?', [id]); } catch (e) {}
     await db.execute('DELETE FROM users WHERE id = ?', [id]);
+    await nonaktifkanKotaTanpaInspektor();
     await logActivity(req.user?.id, 'Menghapus User', `Menghapus user ID ${id}`);
     res.json({ message: 'User berhasil dihapus.' });
   } catch (error) {

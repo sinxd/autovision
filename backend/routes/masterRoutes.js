@@ -8,10 +8,11 @@ const {
   createColor, updateColor, deleteColor,
   getWorkshops, getAllWorkshops, createWorkshop, updateWorkshop, toggleWorkshopStatus, deleteWorkshop,
   getSettings, updateSetting
-, getModelsDirectory , getCityInspectors } = require('../controllers/masterController');
+, getModelsDirectory , getCityInspectors, getWilayah } = require('../controllers/masterController');
 const { protect, authorize } = require('../middleware/auth');
 
 router.get('/cities', getCities);
+router.get('/wilayah', protect, authorize('admin'), getWilayah);
 router.post('/cities', protect, authorize('admin'), createCity);
 router.put('/cities/:id', protect, authorize('admin'), updateCity);
 router.patch('/cities/:id/status', protect, authorize('admin'), toggleCityStatus);

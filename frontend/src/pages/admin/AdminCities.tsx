@@ -3,10 +3,10 @@ import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { DataTable } from "@/components/shared/DataTable";
 import { Button } from "@/components/ui/button";
-import { Plus, Edit2, Trash2, MapPin, Loader2, Users, Mail, Phone, Star } from "lucide-react";
+import { Plus, Edit2, Trash2, MapPin, Loader2, Users, Mail, Phone, Star, XCircle, AlertTriangle } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import api from "@/lib/api";
 import { toast } from "sonner";
 import {
@@ -16,8 +16,12 @@ import {
     DialogTitle,
     DialogFooter,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+// Daftar resmi provinsi -> kabupaten/kota (Kepmendagri 2025) dari server.
+type Wilayah = { nama: string; kota: string[] };
+const sama = (a?: string, b?: string) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 
 export default function AdminCities() {
   const [cities, setCities] = useState<any[]>([]);
@@ -28,6 +32,21 @@ export default function AdminCities() {
   const [editingCity, setEditingCity] = useState<any>(null);
   const [formData, setFormData] = useState({ name: '', province: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [wilayah, setWilayah] = useState<Wilayah[]>([]);
+
+  // Penyaring tabel
+  const [filterProvinsi, setFilterProvinsi] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterInspektor, setFilterInspektor] = useState("all");
+  const adaFilter = filterProvinsi !== "all" || filterStatus !== "all" || filterInspektor !== "all";
+  const resetFilter = () => { setFilterProvinsi("all"); setFilterStatus("all"); setFilterInspektor("all"); };
+  const provinsiDiData = useMemo(() => [...new Set(cities.map((c: any) => c.province))].sort(), [cities]);
+  const kotaTersaring = cities.filter((c: any) => {
+    const n = Number(c.inspector_count || 0);
+    return (filterProvinsi === "all" || c.province === filterProvinsi)
+      && (filterStatus === "all" || (filterStatus === "aktif" ? Number(c.is_active) === 1 : Number(c.is_active) !== 1))
+      && (filterInspektor === "all" || (filterInspektor === "ada" ? n > 0 : n === 0));
+  });
 
   const fetchCities = async () => {
     setIsLoading(true);
@@ -46,6 +65,9 @@ export default function AdminCities() {
   }, []);
 
   const handleOpenModal = (city?: any) => {
+    if (!wilayah.length) {
+        api.get('/master/wilayah').then(r => setWilayah(r.data || [])).catch(() => toast.error("Gagal memuat daftar wilayah."));
+    }
     if (city) {
         setEditingCity(city);
         setFormData({ name: city.name, province: city.province });
@@ -56,16 +78,20 @@ export default function AdminCities() {
     setIsModalOpen(true);
   };
 
+  // Pilihan di form harus cocok dengan daftar resmi (server memeriksa ulang).
+  const provinsiTerpilih = wilayah.find(p => sama(p.nama, formData.province));
+  const kotaResmi = provinsiTerpilih?.kota.find(k => sama(k, formData.name));
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
         if (editingCity) {
-            await api.put(`/master/cities/${editingCity.id}`, formData);
+            await api.put(`/master/cities/${editingCity.id}`, { name: kotaResmi, province: provinsiTerpilih?.nama });
             toast.success("Kota berhasil diperbarui.");
         } else {
-            await api.post('/master/cities', formData);
-            toast.success("Kota berhasil ditambahkan.");
+            await api.post('/master/cities', { name: kotaResmi, province: provinsiTerpilih?.nama });
+            toast.success("Kota ditambahkan. Statusnya nonaktif sampai ada inspektor yang ditugaskan.");
         }
         setIsModalOpen(false);
         fetchCities();
@@ -89,6 +115,11 @@ export default function AdminCities() {
   };
 
   const handleToggleStatus = async (id: string, currentStatus: number) => {
+    const kota = cities.find((c: any) => c.id === id);
+    if (currentStatus !== 1 && kota && Number(kota.inspector_count || 0) === 0) {
+        toast.error("Kota belum punya inspektor aktif. Tugaskan inspektor dulu di Manajemen User.");
+        return;
+    }
     try {
         const newStatus = currentStatus === 1 ? 0 : 1;
         await api.patch(`/master/cities/${id}/status`, { is_active: newStatus });
@@ -166,10 +197,13 @@ export default function AdminCities() {
       accessorKey: "active",
       cell: (city: any) => (
         <div className="flex items-center gap-3">
-            <Switch 
-                checked={city.is_active === 1} 
-                onCheckedChange={() => handleToggleStatus(city.id, city.is_active)}
-            />
+            <span title={city.is_active !== 1 && Number(city.inspector_count || 0) === 0 ? "Nonaktif otomatis: belum ada inspektor aktif" : undefined}>
+                <Switch 
+                    checked={city.is_active === 1} 
+                    disabled={city.is_active !== 1 && Number(city.inspector_count || 0) === 0}
+                    onCheckedChange={() => handleToggleStatus(city.id, city.is_active)}
+                />
+            </span>
             <Badge variant="outline" className={city.is_active ? "bg-green-50 text-green-700 border-green-100" : "bg-slate-50 text-slate-500 border-slate-100"}>
                 {city.is_active ? "AKTIF" : "NONAKTIF"}
             </Badge>
@@ -207,12 +241,55 @@ export default function AdminCities() {
       {isLoading ? (
           <div className="py-20 flex justify-center"><Loader2 className="animate-spin text-blue-600" size={48} /></div>
       ) : (
-        <DataTable 
-          columns={columns} 
-          data={cities} 
-          searchPlaceholder="Cari kota..." 
-          searchKey="name"
-        />
+        <>
+          {/* Penyaring */}
+          <div className="flex flex-wrap items-center gap-3 mb-4">
+            <Select value={filterProvinsi} onValueChange={(v: any) => setFilterProvinsi(String(v))}>
+              <SelectTrigger className="w-56 bg-white">
+                <SelectValue>{filterProvinsi === "all" ? "Semua provinsi" : filterProvinsi}</SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start" alignItemWithTrigger={false} className="max-h-72">
+                <SelectItem value="all">Semua provinsi</SelectItem>
+                {provinsiDiData.map((p: any) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={filterStatus} onValueChange={(v: any) => setFilterStatus(String(v))}>
+              <SelectTrigger className="w-44 bg-white">
+                <SelectValue>{{ all: "Semua status", aktif: "Aktif", nonaktif: "Nonaktif" }[filterStatus]}</SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start" alignItemWithTrigger={false}>
+                <SelectItem value="all">Semua status</SelectItem>
+                <SelectItem value="aktif">Aktif</SelectItem>
+                <SelectItem value="nonaktif">Nonaktif</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={filterInspektor} onValueChange={(v: any) => setFilterInspektor(String(v))}>
+              <SelectTrigger className="w-52 bg-white">
+                <SelectValue>{{ all: "Semua (inspektor)", ada: "Sudah ada inspektor", belum: "Belum ada inspektor" }[filterInspektor]}</SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start" alignItemWithTrigger={false}>
+                <SelectItem value="all">Semua (inspektor)</SelectItem>
+                <SelectItem value="ada">Sudah ada inspektor</SelectItem>
+                <SelectItem value="belum">Belum ada inspektor</SelectItem>
+              </SelectContent>
+            </Select>
+            {adaFilter && (
+              <Button variant="ghost" className="gap-2 text-slate-500" onClick={resetFilter}>
+                <XCircle size={16} /> Hapus Filter
+              </Button>
+            )}
+          </div>
+          <DataTable 
+            columns={columns} 
+            data={kotaTersaring} 
+            searchPlaceholder="Cari kota..." 
+            searchKey="name"
+            resetKey={`${filterProvinsi}|${filterStatus}|${filterInspektor}`}
+          />
+          <p className="mt-3 text-xs text-slate-500">
+            Kota tanpa inspektor aktif otomatis dinonaktifkan dan tidak bisa dipilih customer. Setelah inspektor ditugaskan, aktifkan kembali lewat tombol status.
+          </p>
+        </>
       )}
 
       {/* City Modal */}
@@ -222,29 +299,45 @@ export default function AdminCities() {
                 <DialogTitle>{editingCity ? 'Edit Kota' : 'Tambah Kota Baru'}</DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4 py-4">
+                {editingCity && !kotaResmi && (
+                    <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                        <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                        <span>Nama lama <b>{editingCity.name}</b> ({editingCity.province}) belum sesuai daftar resmi. Pilih padanannya di bawah.</span>
+                    </div>
+                )}
                 <div className="space-y-2">
-                    <Label htmlFor="city-name">Nama Kota</Label>
-                    <Input 
-                        id="city-name" 
-                        value={formData.name} 
-                        onChange={e => setFormData({...formData, name: e.target.value})}
-                        placeholder="Contoh: Surabaya"
-                        required 
-                    />
+                    <Label>Provinsi</Label>
+                    <Select value={provinsiTerpilih?.nama ?? ""} onValueChange={(v: any) => setFormData({ province: String(v), name: "" })}>
+                        <SelectTrigger className="w-full">
+                            <SelectValue>{provinsiTerpilih?.nama || <span className="text-muted-foreground">{wilayah.length ? "Pilih provinsi" : "Memuat daftar..."}</span>}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent align="start" alignItemWithTrigger={false} className="max-h-72">
+                            {wilayah.map(p => <SelectItem key={p.nama} value={p.nama}>{p.nama}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="province">Provinsi</Label>
-                    <Input 
-                        id="province" 
-                        value={formData.province} 
-                        onChange={e => setFormData({...formData, province: e.target.value})}
-                        placeholder="Contoh: Jawa Timur"
-                        required 
-                    />
+                    <Label>Kota / Kabupaten</Label>
+                    <Select value={kotaResmi ?? ""} disabled={!provinsiTerpilih} onValueChange={(v: any) => setFormData({ ...formData, name: String(v) })}>
+                        <SelectTrigger className="w-full">
+                            <SelectValue>{kotaResmi || <span className="text-muted-foreground">{provinsiTerpilih ? "Pilih kota/kabupaten" : "Pilih provinsi dulu"}</span>}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent align="start" alignItemWithTrigger={false} className="max-h-72">
+                            {(provinsiTerpilih?.kota || []).map(k => {
+                                const sudahAda = cities.some((c: any) => sama(c.name, k) && c.id !== editingCity?.id);
+                                return (
+                                    <SelectItem key={k} value={k} disabled={sudahAda}>
+                                        {k}{sudahAda ? " (sudah terdaftar)" : ""}
+                                    </SelectItem>
+                                );
+                            })}
+                        </SelectContent>
+                    </Select>
+                    <p className="text-[11px] text-slate-400">Daftar resmi Kemendagri.{!editingCity && " Kota baru dimulai nonaktif sampai ada inspektor."}</p>
                 </div>
                 <DialogFooter className="pt-4">
                     <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Batal</Button>
-                    <Button type="submit" className="bg-blue-600" disabled={isSubmitting}>
+                    <Button type="submit" className="bg-blue-600" disabled={isSubmitting || !kotaResmi}>
                         {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {editingCity ? 'Simpan Perubahan' : 'Tambah Kota'}
                     </Button>

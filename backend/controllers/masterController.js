@@ -1,8 +1,11 @@
 const db = require('../config/db');
+const { PROVINSI, cariKota, rapikan } = require('../utils/wilayah');
+const { nonaktifkanKotaTanpaInspektor, kotaPunyaInspektor } = require('../utils/kotaLayanan');
 
 // --- Cities ---
 const getCities = async (req, res) => {
   try {
+    await nonaktifkanKotaTanpaInspektor();
     // Sertakan jumlah inspektor aktif yang bertugas di tiap kota, agar admin
     // dapat langsung melihat kota mana yang belum memiliki inspektor.
     const [cities] = await db.execute(
@@ -40,23 +43,61 @@ const getCityInspectors = async (req, res) => {
   }
 };
 
+// @desc    Daftar resmi provinsi -> kabupaten/kota (untuk pilihan di form kota layanan)
+// @route   GET /api/master/wilayah
+// @access  Private (admin)
+const getWilayah = (req, res) => {
+  res.json(PROVINSI.map((p) => ({ nama: p.nama, kota: p.kota.map((k) => k.nama) })));
+};
+
+// Kota layanan wajib dipilih dari daftar resmi Kemendagri dan tidak boleh ganda.
+// Mengembalikan { kota, provinsi } (data resmi) atau { pesan } bila ditolak.
+async function periksaKota(name, province, abaikanId = null) {
+  const hasil = cariKota(province, name);
+  if (!hasil) {
+    return { pesan: 'Pilih provinsi dan kota/kabupaten dari daftar resmi.' };
+  }
+  const [ganda] = await db.execute(
+    'SELECT id FROM cities WHERE LOWER(TRIM(name)) = ? AND id <> ?',
+    [rapikan(hasil.kota.nama), abaikanId || 0]
+  );
+  if (ganda.length) return { pesan: `${hasil.kota.nama} sudah ada di daftar kota layanan.` };
+  return hasil;
+}
+
 const createCity = async (req, res) => {
-  const { name, province } = req.body;
   try {
+    const cek = await periksaKota(req.body.name, req.body.province);
+    if (cek.pesan) return res.status(400).json({ message: cek.pesan });
+    const { kota, provinsi } = cek;
+    // Koordinat pusat kabupaten/kota ikut diisi, dipakai untuk memeriksa titik lokasi booking.
+    // Kota baru belum punya inspektor, jadi dimulai NONAKTIF; diaktifkan setelah ada inspektor.
     const [result] = await db.execute(
-      'INSERT INTO cities (name, province) VALUES (?, ?)',
-      [name, province]
+      'INSERT INTO cities (name, province, latitude, longitude, is_active) VALUES (?, ?, ?, ?, 0)',
+      [kota.nama, provinsi.nama, kota.lat ?? null, kota.lng ?? null]
     );
-    res.status(201).json({ id: result.insertId, name, province, is_active: 1 });
+    res.status(201).json({ id: result.insertId, name: kota.nama, province: provinsi.nama, is_active: 0 });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
 
 const updateCity = async (req, res) => {
-  const { name, province } = req.body;
   try {
-    await db.execute('UPDATE cities SET name = ?, province = ? WHERE id = ?', [name, province, req.params.id]);
+    const cek = await periksaKota(req.body.name, req.body.province, req.params.id);
+    if (cek.pesan) return res.status(400).json({ message: cek.pesan });
+    const { kota, provinsi } = cek;
+    const [[lama]] = await db.execute('SELECT name FROM cities WHERE id = ?', [req.params.id]);
+    if (!lama) return res.status(404).json({ message: 'Kota tidak ditemukan.' });
+    if (rapikan(lama.name) === rapikan(kota.nama)) {
+      await db.execute('UPDATE cities SET name = ?, province = ? WHERE id = ?', [kota.nama, provinsi.nama, req.params.id]);
+    } else {
+      // Ganti ke kota lain -> koordinat ikut diganti ke pusat kota yang baru.
+      await db.execute(
+        'UPDATE cities SET name = ?, province = ?, latitude = ?, longitude = ? WHERE id = ?',
+        [kota.nama, provinsi.nama, kota.lat ?? null, kota.lng ?? null, req.params.id]
+      );
+    }
     res.json({ message: 'City updated' });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -66,6 +107,11 @@ const updateCity = async (req, res) => {
 const toggleCityStatus = async (req, res) => {
   const { is_active } = req.body;
   try {
+    if (Number(is_active) === 1 && !(await kotaPunyaInspektor(req.params.id))) {
+      return res.status(400).json({
+        message: 'Kota belum punya inspektor aktif. Tugaskan inspektor ke kota ini dulu di Manajemen User, baru aktifkan.'
+      });
+    }
     await db.execute('UPDATE cities SET is_active = ? WHERE id = ?', [is_active, req.params.id]);
     res.json({ message: 'City status updated' });
   } catch (error) {
@@ -512,6 +558,7 @@ module.exports = {
   getCities,
   createCity,
   updateCity,
+  getWilayah,
   toggleCityStatus,
   deleteCity,
   getBrands,
