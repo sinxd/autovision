@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreVertical, UserPlus, Mail, Phone, Loader2, Trash2, Edit, KeyRound, Eye, Star, CalendarDays, Wallet, ClipboardCheck, Users as UsersIcon, ClipboardList, UserX, MapPin } from "lucide-react";
+import { MoreVertical, UserPlus, Mail, Phone, Loader2, Trash2, Edit, KeyRound, Eye, Star, Users as UsersIcon, ClipboardList, UserX, MapPin } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useState, useEffect } from "react";
 import { 
@@ -39,6 +39,7 @@ import { formatTanggal } from "@/lib/utils";
 import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
 import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
 import SyaratPassword from "@/components/shared/SyaratPassword";
+import { ProfilPenggunaDialog } from "@/components/shared/ProfilPenggunaDialog";
 
 export default function AdminUsers() {
   const [activeTab, setActiveTab] = useState("all");
@@ -58,24 +59,8 @@ export default function AdminUsers() {
   , city_id: ''});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [profileData, setProfileData] = useState<any>(null);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [profileLoading, setProfileLoading] = useState(false);
-
-  const handleViewProfile = async (id: string) => {
-    setProfileOpen(true);
-    setProfileLoading(true);
-    setProfileData(null);
-    try {
-      const res = await api.get(`/admin/users/${id}/profile`);
-      setProfileData(res.data);
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Gagal memuat profil user.");
-      setProfileOpen(false);
-    } finally {
-      setProfileLoading(false);
-    }
-  };
+  // Dialog "Lihat Profil" (komponen bersama, juga dipakai di halaman Chat admin)
+  const [profilId, setProfilId] = useState<string | null>(null);
 
   const [cities, setCities] = useState<any[]>([]);
   useEffect(() => {
@@ -353,7 +338,7 @@ export default function AdminUsers() {
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => handleViewProfile(user.id)}>
+                <DropdownMenuItem onClick={() => setProfilId(user.id)}>
                     <Eye size={14} className="mr-2" /> Lihat Profil
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleOpenModal(user)}>
@@ -551,123 +536,7 @@ export default function AdminUsers() {
       </Dialog>
 
       {/* ── Dialog Lihat Profil (customer & inspector) ── */}
-      <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
-        <DialogContent className="max-w-lg rounded-2xl max-h-[85vh] overflow-y-auto">
-            <DialogHeader>
-                <DialogTitle className="text-lg font-black">Profil User</DialogTitle>
-            </DialogHeader>
-            {profileLoading || !profileData ? (
-                <div className="py-12 flex justify-center"><Loader2 className="animate-spin text-blue-600" size={32} /></div>
-            ) : (() => {
-                const u = profileData.user;
-                const s = profileData.stats || {};
-                const recent = profileData.recent || [];
-                const fmtRp = (n: any) => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
-                const STATUS_LABEL: Record<string, string> = {
-                    pending: 'Pending', confirmed: 'Terkonfirmasi', in_progress: 'Sedang Jalan',
-                    pending_review: 'Menunggu Verifikasi', completed: 'Selesai',
-                    cancelled: 'Dibatalkan', needs_reschedule: 'Perlu Jadwal Ulang',
-                };
-                return (
-                    <div className="space-y-5">
-                        {/* Identitas */}
-                        <div className="flex items-center gap-4">
-                            <Avatar className="h-16 w-16">
-                                <AvatarImage src={u.avatar || undefined} />
-                                <AvatarFallback className="text-lg font-black bg-blue-100 text-blue-700">{(u.name || '?').charAt(0).toUpperCase()}</AvatarFallback>
-                            </Avatar>
-                            <div className="min-w-0">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="font-black text-slate-800 text-base">{u.name}</span>
-                                    <Badge variant="outline" className="capitalize">{u.role}</Badge>
-                                    <Badge className={u.is_active ? 'bg-green-100 text-green-700 border-green-200' : 'bg-red-100 text-red-700 border-red-200'}>
-                                        {u.is_active ? 'Aktif' : 'Nonaktif'}
-                                    </Badge>
-                                </div>
-                                <div className="text-sm text-slate-500 flex items-center gap-1.5 mt-1"><Mail size={13} /> {u.email}</div>
-                                {u.phone && <div className="text-sm text-slate-500 flex items-center gap-1.5 mt-0.5"><Phone size={13} /> {u.phone}</div>}
-                                {u.role === 'inspector' && (
-                                    <div className="text-sm text-slate-500 flex items-center gap-1.5 mt-0.5">
-                                        <MapPin size={13} /> Bertugas di {u.city_name || <span className="text-amber-600 font-semibold">belum ditentukan</span>}
-                                    </div>
-                                )}
-                                <div className="text-xs text-slate-400 flex items-center gap-1.5 mt-1"><CalendarDays size={12} /> Terdaftar {formatTanggal(u.created_at)}</div>
-                            </div>
-                        </div>
-
-                        {/* Statistik sesuai role */}
-                        {u.role === 'customer' && (
-                            <div className="grid grid-cols-2 gap-3">
-                                <div className="rounded-xl bg-slate-50 border p-3">
-                                    <div className="text-[11px] font-bold text-slate-400 uppercase">Total Booking</div>
-                                    <div className="text-xl font-black text-slate-800">{s.total_booking ?? 0}</div>
-                                    <div className="text-[11px] text-slate-500">{s.booking_selesai ?? 0} selesai • {s.booking_batal ?? 0} batal</div>
-                                </div>
-                                <div className="rounded-xl bg-slate-50 border p-3">
-                                    <div className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1"><Wallet size={11} /> Total Transaksi</div>
-                                    <div className="text-xl font-black text-slate-800">{fmtRp(s.total_transaksi)}</div>
-                                    <div className="text-[11px] text-slate-500">dari booking berstatus lunas</div>
-                                </div>
-                            </div>
-                        )}
-                        {u.role === 'inspector' && (
-                            <div className="grid grid-cols-3 gap-3">
-                                <div className="rounded-xl bg-slate-50 border p-3">
-                                    <div className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1"><ClipboardCheck size={11} /> Selesai</div>
-                                    <div className="text-xl font-black text-slate-800">{s.inspeksi_selesai ?? 0}</div>
-                                </div>
-                                <div className="rounded-xl bg-slate-50 border p-3">
-                                    <div className="text-[11px] font-bold text-slate-400 uppercase">Tugas Aktif</div>
-                                    <div className="text-xl font-black text-slate-800">{s.tugas_aktif ?? 0}</div>
-                                </div>
-                                <div className="rounded-xl bg-slate-50 border p-3">
-                                    <div className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1"><Star size={11} className="text-amber-500" /> Rating</div>
-                                    <div className="text-xl font-black text-slate-800">{s.avg_rating ?? '-'}</div>
-                                    <div className="text-[11px] text-slate-500">{s.total_review ?? 0} ulasan</div>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Aktivitas terakhir */}
-                        {u.role === 'customer' && recent.length > 0 && (
-                            <div className="space-y-2">
-                                <div className="text-xs font-black text-slate-500 uppercase tracking-widest">Booking Terakhir</div>
-                                {recent.map((b: any, i: number) => (
-                                    <div key={i} className="rounded-xl border p-3 text-sm flex items-center justify-between gap-2">
-                                        <div className="min-w-0">
-                                            <div className="font-bold text-slate-700 truncate">{b.booking_number}</div>
-                                            <div className="text-xs text-slate-500 truncate">
-                                                {[b.brand_name, b.model_name].filter(Boolean).join(' ') || (b.vehicle_type === 'motor' ? 'Motor' : 'Mobil')}
-                                                {b.scheduled_date ? ` • ${formatTanggal(b.scheduled_date)}` : ''}
-                                            </div>
-                                        </div>
-                                        <Badge variant="outline" className="shrink-0">{STATUS_LABEL[b.status] || b.status}</Badge>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                        {u.role === 'inspector' && recent.length > 0 && (
-                            <div className="space-y-2">
-                                <div className="text-xs font-black text-slate-500 uppercase tracking-widest">Ulasan Terbaru</div>
-                                {recent.map((r: any, i: number) => (
-                                    <div key={i} className="rounded-xl border p-3 text-sm">
-                                        <div className="flex items-center justify-between">
-                                            <span className="font-bold text-slate-700">{r.customer_name}</span>
-                                            <span className="flex items-center gap-0.5 text-amber-500 font-black">
-                                                <Star size={13} fill="currentColor" /> {r.rating}
-                                            </span>
-                                        </div>
-                                        {r.comment && <p className="text-xs text-slate-500 mt-1">{r.comment}</p>}
-                                        <div className="text-[11px] text-slate-400 mt-1">{formatTanggal(r.created_at)}</div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                );
-            })()}
-        </DialogContent>
-      </Dialog>
+      <ProfilPenggunaDialog userId={profilId} lengkap onClose={() => setProfilId(null)} />
     </AdminLayout>
   );
 }

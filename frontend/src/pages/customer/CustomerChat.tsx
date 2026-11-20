@@ -13,6 +13,7 @@ import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 import * as chatService from "@/lib/chatService";
 import { useChatRealtime, gulirKePesanTerakhir } from "@/lib/realtime";
+import { ProfilPenggunaDialog } from "@/components/shared/ProfilPenggunaDialog";
 import api, { getFileUrl } from "@/lib/api";
 
 export default function CustomerChat() {
@@ -26,6 +27,7 @@ export default function CustomerChat() {
   const [inputText, setInputText] = useState("");
   const [loading, setLoading] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [profilId, setProfilId] = useState<number | null>(null); // klik nama di kepala chat -> profil
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const selectedContactRef = useRef<any>(null);
@@ -243,16 +245,19 @@ export default function CustomerChat() {
                             >
                                 <ChevronLeft size={22} />
                             </button>
-                            <Avatar className="ring-2 ring-blue-50">
-                                <AvatarImage src={selectedContact.avatar} />
-                                <AvatarFallback>{selectedContact.name?.charAt(0)}</AvatarFallback>
-                            </Avatar>
-                            <div>
-                                <h3 className="font-bold text-slate-900 leading-none">{selectedContact.name}</h3>
-                                <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase mt-1.5">
-                                    {selectedContact.role}
-                                </p>
-                            </div>
+                            <button type="button" onClick={() => setProfilId(selectedContact.id)} title="Lihat profil"
+                                className="flex items-center gap-3 text-left rounded-lg -m-1 p-1 hover:bg-slate-50">
+                                <Avatar className="ring-2 ring-blue-50">
+                                    <AvatarImage src={selectedContact.avatar} />
+                                    <AvatarFallback>{selectedContact.name?.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <div>
+                                    <h3 className="font-bold text-slate-900 leading-none hover:text-blue-600 hover:underline">{selectedContact.name}</h3>
+                                    <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase mt-1.5">
+                                        {selectedContact.role}
+                                    </p>
+                                </div>
+                            </button>
                         </div>
                     </header>
 
@@ -338,6 +343,7 @@ export default function CustomerChat() {
             )}
         </div>
       </Card>
+      <ProfilPenggunaDialog userId={profilId} onClose={() => setProfilId(null)} />
     </CustomerLayout>
   );
 }

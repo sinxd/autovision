@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import * as chatService from "@/lib/chatService";
 import { useChatRealtime, gulirKePesanTerakhir } from "@/lib/realtime";
+import { ProfilPenggunaDialog } from "@/components/shared/ProfilPenggunaDialog";
 import api, { getFileUrl } from "@/lib/api";
 
 export default function InspectorChat() {
@@ -26,6 +27,7 @@ export default function InspectorChat() {
   const [inputText, setInputText] = useState("");
   const [loading, setLoading] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [profilId, setProfilId] = useState<number | null>(null); // klik nama di kepala chat -> profil
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const selectedContactRef = useRef<any>(null);
@@ -243,16 +245,19 @@ export default function InspectorChat() {
                             >
                                 <ChevronLeft size={22} />
                             </button>
-                            <Avatar className="h-10 w-10 ring-2 ring-blue-50">
-                                <AvatarImage src={selectedContact.avatar} />
-                                <AvatarFallback>{selectedContact.name?.charAt(0)}</AvatarFallback>
-                            </Avatar>
-                            <div>
-                                <h3 className="font-bold text-slate-900 leading-none">{selectedContact.name}</h3>
-                                <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase mt-1.5 flex items-center gap-2">
-                                    {selectedContact.role || 'Konsumen'}
-                                </p>
-                            </div>
+                            <button type="button" onClick={() => setProfilId(selectedContact.id)} title="Lihat profil"
+                                className="flex items-center gap-4 text-left rounded-lg -m-1 p-1 hover:bg-slate-50">
+                                <Avatar className="h-10 w-10 ring-2 ring-blue-50">
+                                    <AvatarImage src={selectedContact.avatar} />
+                                    <AvatarFallback>{selectedContact.name?.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <div>
+                                    <h3 className="font-bold text-slate-900 leading-none hover:text-blue-600 hover:underline">{selectedContact.name}</h3>
+                                    <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase mt-1.5 flex items-center gap-2">
+                                        {selectedContact.role || 'Konsumen'}
+                                    </p>
+                                </div>
+                            </button>
                         </div>
                     </header>
 
@@ -338,6 +343,7 @@ export default function InspectorChat() {
             )}
         </div>
       </Card>
+      <ProfilPenggunaDialog userId={profilId} onClose={() => setProfilId(null)} />
     </InspectorLayout>
   );
 }

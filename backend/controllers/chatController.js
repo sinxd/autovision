@@ -216,4 +216,54 @@ const sendMessage = async (req, res) => {
   }
 };
 
-module.exports = { getContacts, getMessages, sendMessage };
+// @desc    Profil singkat lawan chat (dibuka dengan mengklik nama di kepala chat)
+// @route   GET /api/chat/profile/:userId
+// @access  Private. Admin memakai profil lengkap di /api/admin/users/:id/profile;
+//          customer & inspektor hanya mendapat info yang pantas dilihat lawan chat.
+const getChatProfile = async (req, res) => {
+  try {
+    const saya = req.user;
+    const targetId = Number(req.params.userId);
+    const [rows] = await db.execute(
+      `SELECT u.id, u.name, u.role, u.avatar, u.phone, c.name AS city_name
+       FROM users u LEFT JOIN cities c ON c.id = u.city_id
+       WHERE u.id = ?`,
+      [targetId]
+    );
+    const u = rows[0];
+    if (!u) return res.status(404).json({ message: 'Pengguna tidak ditemukan.' });
+
+    // Profil admin boleh dilihat siapa saja. Selain itu harus ada hubungan nyata:
+    // pernah berkirim pesan atau terhubung lewat booking.
+    if (u.role !== 'admin' && saya.role !== 'admin') {
+      const [[rel]] = await db.execute(
+        `SELECT (EXISTS(SELECT 1 FROM chats
+                         WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?))
+              OR EXISTS(SELECT 1 FROM bookings
+                         WHERE (customer_id = ? AND inspector_id = ?) OR (customer_id = ? AND inspector_id = ?))) AS ada`,
+        [saya.id, targetId, targetId, saya.id, saya.id, targetId, targetId, saya.id]
+      );
+      if (!Number(rel.ada)) return res.status(403).json({ message: 'Anda tidak memiliki akses ke profil ini.' });
+    }
+
+    const profil = { id: u.id, name: u.name, role: u.role, avatar: u.avatar };
+    if (u.role === 'inspector') {
+      const [[r]] = await db.execute(
+        'SELECT ROUND(AVG(rating), 1) AS avg_rating, COUNT(*) AS total_review FROM inspector_reviews WHERE inspector_id = ?',
+        [u.id]
+      );
+      profil.city_name = u.city_name;
+      profil.avg_rating = r.avg_rating;
+      profil.total_review = Number(r.total_review) || 0;
+    }
+    // Nomor telepon customer hanya untuk inspektor (koordinasi jadwal & lokasi).
+    if (u.role === 'customer' && saya.role === 'inspector') profil.phone = u.phone || null;
+
+    res.json(profil);
+  } catch (error) {
+    console.error('[chat] getChatProfile:', error.message);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+module.exports = { getContacts, getMessages, sendMessage, getChatProfile };

@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import api, { getFileUrl } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { useChatRealtime, gulirKePesanTerakhir } from "@/lib/realtime";
+import { ProfilPenggunaDialog } from "@/components/shared/ProfilPenggunaDialog";
 import { toast } from "sonner";
 import { 
     Dialog, 
@@ -34,6 +35,7 @@ export default function AdminChat() {
   const [userSearchTerm, setUserSearchTerm] = useState("");
   
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [profilId, setProfilId] = useState<number | null>(null); // klik nama di kepala chat -> profil
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
 
@@ -254,14 +256,17 @@ export default function AdminChat() {
                             >
                                 <ChevronLeft size={22} />
                             </button>
-                            <Avatar>
-                                <AvatarImage src={selectedContact.avatar} />
-                                <AvatarFallback>{selectedContact.name.charAt(0)}</AvatarFallback>
-                            </Avatar>
-                            <div>
-                                <h3 className="font-bold text-slate-900">{selectedContact.name}</h3>
-                                <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">{selectedContact.role}</span>
-                            </div>
+                            <button type="button" onClick={() => setProfilId(selectedContact.id)} title="Lihat profil"
+                                className="flex items-center gap-3 text-left rounded-lg -m-1 p-1 hover:bg-slate-50">
+                                <Avatar>
+                                    <AvatarImage src={selectedContact.avatar} />
+                                    <AvatarFallback>{selectedContact.name.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <div>
+                                    <h3 className="font-bold text-slate-900 hover:text-blue-600 hover:underline">{selectedContact.name}</h3>
+                                    <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">{selectedContact.role}</span>
+                                </div>
+                            </button>
                         </div>
                     </header>
 
@@ -344,6 +349,8 @@ export default function AdminChat() {
             )}
         </div>
       </Card>
+
+      <ProfilPenggunaDialog userId={profilId} lengkap onClose={() => setProfilId(null)} />
 
       {/* New Chat Dialog */}
       <Dialog open={isNewChatOpen} onOpenChange={setIsNewChatOpen}>
