@@ -2,6 +2,8 @@ const db = require('../config/db');
 const midtransClient = require('midtrans-client');
 const { isSandbox } = require('../utils/sandbox');
 const { sqlBatasBayar, waktuMidtrans } = require('../utils/batasBayar');
+const { sendEmail, emailTemplate, jadwalEmail, rupiahEmail, linkWeb } = require('../utils/sendEmail');
+const { formatTanggalJam } = require('../utils/tanggal');
 
 // Initialize Snap client
 const getSnapInstance = () => {
@@ -21,6 +23,54 @@ const getSnapInstance = () => {
 // Notifikasi "pembayaran berhasil" ke customer & admin (sekali per booking).
 // Catatan: status pesanan TIDAK otomatis "confirmed" saat bayar; konfirmasi
 // terjadi ketika inspektor MENERIMA tugas.
+// Nama metode pembayaran (kolom bookings.payment_type), sama dengan label di website.
+const METODE_BAYAR = {
+  qris: 'QRIS', gopay: 'GoPay', shopeepay: 'ShopeePay', bank_transfer: 'Transfer Bank (Virtual Account)',
+  echannel: 'Mandiri Bill Payment', permata: 'Permata Virtual Account', credit_card: 'Kartu Kredit',
+  cstore: 'Gerai Retail', akulaku: 'Akulaku', sandbox: 'Simulasi (Sandbox)',
+};
+
+// Email bukti pembayaran ke customer. Dikirim sekali, bersamaan dengan notifikasi lunas.
+async function kirimEmailBuktiBayar(bookingId, sandbox) {
+  const [rows] = await db.execute(
+    `SELECT b.id, b.booking_number, b.status, b.inspection_price, b.payment_type, b.midtrans_order_id,
+            b.scheduled_date, b.scheduled_time, b.plate_number, u.name, u.email, vc.name AS paket
+     FROM bookings b
+     JOIN users u ON b.customer_id = u.id
+     LEFT JOIN vehicle_categories vc ON b.category_id = vc.id
+     WHERE b.id = ?`,
+    [bookingId]
+  );
+  const bk = rows[0];
+  if (!bk || !bk.email) return;
+  const dibatalkan = bk.status === 'cancelled';
+  const tipe = String(bk.payment_type || '').toLowerCase();
+  await sendEmail({
+    to: bk.email,
+    subject: `Pembayaran Berhasil — ${bk.booking_number} — AutoVision`,
+    html: emailTemplate({
+      title: 'Pembayaran Berhasil',
+      name: bk.name,
+      lines: ['Terima kasih, pembayaran Anda sudah kami terima. Berikut rinciannya:'],
+      info: [
+        ['Nomor booking', bk.booking_number],
+        ['Paket inspeksi', bk.paket || '-'],
+        ['Plat nomor', bk.plate_number ? String(bk.plate_number).toUpperCase() : '-'],
+        ['Jadwal inspeksi', jadwalEmail(bk.scheduled_date, bk.scheduled_time)],
+        ['Total dibayar', rupiahEmail(bk.inspection_price)],
+        ['Metode pembayaran', tipe ? (METODE_BAYAR[tipe] || tipe) : '-'],
+        ['Nomor order', bk.midtrans_order_id || '-'],
+        ['Dikonfirmasi', formatTanggalJam(new Date())],
+      ],
+      button: { label: 'Lihat Booking', url: linkWeb(`/customer/booking/${bk.id}`) },
+      afterLines: [dibatalkan
+        ? 'Booking ini sudah dibatalkan sebelum pembayaran diterima. Admin akan memproses pengembalian dana Anda; kami akan mengabari lewat email dan notifikasi aplikasi.'
+        : 'Langkah berikutnya: admin akan menugaskan inspektor untuk jadwal di atas. Anda akan mendapat pemberitahuan lewat email dan notifikasi aplikasi begitu inspektor ditugaskan.'],
+      footerNote: 'Simpan email ini sebagai bukti pembayaran.' + (sandbox ? ' [SIMULASI SANDBOX: tidak ada uang yang ditransfer.]' : ''),
+    }),
+  });
+}
+
 async function kirimNotifikasiLunas(bookingId, { sandbox = false } = {}) {
   const [bookings] = await db.execute(
     `SELECT b.id, b.customer_id, b.booking_number, b.status, u.name AS customer_name
@@ -43,6 +93,8 @@ async function kirimNotifikasiLunas(bookingId, { sandbox = false } = {}) {
      `Pembayaran untuk booking ${bk.booking_number} telah diverifikasi. Admin akan menugaskan inspektor untuk Anda.${tanda}`,
      'success', bk.id]
   );
+  // Tidak ditunggu, supaya balasan ke webhook Midtrans tetap cepat (sendEmail tidak melempar error).
+  kirimEmailBuktiBayar(bk.id, sandbox).catch((e) => console.error('[payment] email bukti bayar:', e.message));
   const [admins] = await db.execute("SELECT id FROM users WHERE role = 'admin'");
   for (const admin of admins) {
     await db.execute(
