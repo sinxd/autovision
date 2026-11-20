@@ -87,8 +87,8 @@ const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 
 // Kontak & jam layanan (sama dengan halaman Kontak Kami di website).
 const KONTAK = {
-  whatsapp: '+62 812-3456-7890',
-  waLink: 'https://wa.me/6281234567890',
+  whatsapp: '+62 896-7938-2029',
+  waLink: 'https://wa.me/6289679382029',
   email: 'support@autovision.co.id',
   jam: 'Senin – Sabtu, 08.00 – 17.00 WIB',
   instagram: 'https://instagram.com',
@@ -164,7 +164,9 @@ function emailTemplate({ title, name, lines = [], info, button, afterLines = [],
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
             <tr>
               <td style="width:150px;vertical-align:middle;">
-                <img src="cid:${LOGO_CID}" alt="AutoVision" width="140" style="display:block;width:140px;height:auto;border:0;" />
+                ${fs.existsSync(LOGO_PATH)
+                  ? `<img src="cid:${LOGO_CID}" alt="AutoVision" width="140" style="display:block;width:140px;height:auto;border:0;" />`
+                  : `<span style="color:#1d4ed8;font-size:20px;font-weight:900;letter-spacing:.02em;${F}">AUTOVISION</span>`}
               </td>
               <td style="vertical-align:middle;padding-left:18px;">
                 <h1 style="margin:0;color:#111827;font-size:22px;line-height:1.3;font-weight:800;${F}">${title}</h1>

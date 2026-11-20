@@ -90,3 +90,11 @@ export function useChatRealtime(onMessage: (msg: ChatMessage) => void): boolean 
 
   return connected;
 }
+
+// Menggulir daftar pesan ke pesan terbaru. Yang digulir hanya area pesan
+// (viewport ScrollArea); scrollIntoView() ikut menggeser kotak chat dan halaman
+// sehingga daftar kontak dan kepala chat terpotong.
+export function gulirKePesanTerakhir(penanda: HTMLElement | null, halus = true) {
+  const vp = penanda?.closest('[data-slot="scroll-area-viewport"]') as HTMLElement | null;
+  if (vp) vp.scrollTo({ top: vp.scrollHeight, behavior: halus ? "smooth" : "auto" });
+}

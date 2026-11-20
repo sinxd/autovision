@@ -10,7 +10,7 @@ import { useState, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import api, { getFileUrl } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
-import { useChatRealtime } from "@/lib/realtime";
+import { useChatRealtime, gulirKePesanTerakhir } from "@/lib/realtime";
 import { toast } from "sonner";
 import { 
     Dialog, 
@@ -102,11 +102,15 @@ export default function AdminChat() {
     }
   }, [selectedContact, realtime]);
 
+  // Gulir ke pesan terbaru hanya saat ada pesan baru atau kontak berganti,
+  // supaya polling tidak menarik paksa saat pengguna sedang membaca pesan lama.
+  const idPesanTerakhir = messages.length ? messages[messages.length - 1].id : null;
+  const kontakSebelumnya = useRef<any>(null);
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [messages]);
+    const gantiKontak = kontakSebelumnya.current !== selectedContact?.id;
+    kontakSebelumnya.current = selectedContact?.id;
+    gulirKePesanTerakhir(scrollRef.current, !gantiKontak);
+  }, [idPesanTerakhir, selectedContact?.id]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -172,10 +176,10 @@ export default function AdminChat() {
         subtitle="Chat langsung dengan customer dan inspektor untuk koordinasi layanan."
       />
 
-      <Card className="h-[calc(100vh-12rem)] border-none shadow-sm overflow-hidden flex flex-col md:flex-row">
+      <Card className="h-[calc(100vh-12rem)] py-0 gap-0 border-none shadow-sm overflow-hidden flex flex-col md:flex-row">
         {/* Sidebar Chat List */}
         <div className={cn(
-            "w-full md:w-80 border-r flex-col h-full bg-white",
+            "w-full md:w-80 border-r flex-col h-full min-h-0 bg-white",
             selectedContact ? "hidden md:flex" : "flex"
         )}>
             <div className="p-4 border-b space-y-3">
@@ -195,7 +199,7 @@ export default function AdminChat() {
                     />
                 </div>
             </div>
-            <ScrollArea className="flex-1">
+            <ScrollArea className="flex-1 min-h-0">
                 {isLoading ? (
                     <div className="p-10 flex justify-center"><Loader2 className="animate-spin text-slate-300" /></div>
                 ) : (

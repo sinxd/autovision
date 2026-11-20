@@ -26,7 +26,7 @@ export default function MitraPage() {
               Bergabunglah dengan jaringan inspektur AutoVision. Terima tugas inspeksi di kota Anda melalui aplikasi, dan dapatkan penghasilan untuk setiap kendaraan yang Anda periksa.
             </p>
             <a 
-              href="https://wa.me/6281234567890?text=Halo%20Auto%20Vision,%20saya%20tertarik%20untuk%20bergabung%20sebagai%20mitra%20inspektur%20Auto%20Vision."
+              href="https://wa.me/6289679382029?text=Halo%20Auto%20Vision,%20saya%20tertarik%20untuk%20bergabung%20sebagai%20mitra%20inspektur%20Auto%20Vision."
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -120,7 +120,7 @@ export default function MitraPage() {
             </div>
             <div className="mt-10 text-center">
               <a 
-                href="https://wa.me/6281234567890?text=Halo%20Auto%20Vision,%20saya%20tertarik%20untuk%20bergabung%20sebagai%20mitra%20inspektur%20Auto%20Vision."
+                href="https://wa.me/6289679382029?text=Halo%20Auto%20Vision,%20saya%20tertarik%20untuk%20bergabung%20sebagai%20mitra%20inspektur%20Auto%20Vision."
                 target="_blank"
                 rel="noopener noreferrer"
               >

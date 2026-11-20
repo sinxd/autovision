@@ -34,7 +34,7 @@ export default function Footer() {
             <div className="flex gap-4">
               <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="rounded-xl bg-white/10 p-3 text-white ring-1 ring-white/10 transition-all hover:bg-blue-600 hover:ring-blue-600"><Instagram size={20} /></a>
               <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="rounded-xl bg-white/10 p-3 text-white ring-1 ring-white/10 transition-all hover:bg-blue-600 hover:ring-blue-600"><Facebook size={20} /></a>
-              <a href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className="rounded-xl bg-white/10 p-3 text-white ring-1 ring-white/10 transition-all hover:bg-blue-600 hover:ring-blue-600"><MessageCircle size={20} /></a>
+              <a href="https://wa.me/6289679382029" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className="rounded-xl bg-white/10 p-3 text-white ring-1 ring-white/10 transition-all hover:bg-blue-600 hover:ring-blue-600"><MessageCircle size={20} /></a>
             </div>
           </div>
 

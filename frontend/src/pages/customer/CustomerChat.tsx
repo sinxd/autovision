@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 import * as chatService from "@/lib/chatService";
-import { useChatRealtime } from "@/lib/realtime";
+import { useChatRealtime, gulirKePesanTerakhir } from "@/lib/realtime";
 import api, { getFileUrl } from "@/lib/api";
 
 export default function CustomerChat() {
@@ -113,11 +113,15 @@ export default function CustomerChat() {
     }
   }, [selectedContact, realtime]);
 
-  /* useEffect(() => {
-    if (scrollRef.current) {
-        scrollRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [messages]); */
+  // Gulir ke pesan terbaru hanya saat ada pesan baru atau kontak berganti,
+  // supaya polling tidak menarik paksa saat pengguna sedang membaca pesan lama.
+  const idPesanTerakhir = messages.length ? messages[messages.length - 1].id : null;
+  const kontakSebelumnya = useRef<any>(null);
+  useEffect(() => {
+    const gantiKontak = kontakSebelumnya.current !== selectedContact?.id;
+    kontakSebelumnya.current = selectedContact?.id;
+    gulirKePesanTerakhir(scrollRef.current, !gantiKontak);
+  }, [idPesanTerakhir, selectedContact?.id]);
 
   const handleSend = async () => {
     if (!inputText.trim() || !selectedContact) return;
@@ -162,10 +166,10 @@ export default function CustomerChat() {
         subtitle="Komunikasikan kebutuhan inspeksi Anda langsung dengan teknisi di lapangan."
       />
 
-      <Card className="h-[calc(100vh-14rem)] border-none shadow-xl shadow-slate-200/50 overflow-hidden flex flex-col md:flex-row rounded-2xl">
+      <Card className="h-[calc(100vh-14rem)] border-none shadow-xl shadow-slate-200/50 py-0 gap-0 overflow-hidden flex flex-col md:flex-row rounded-2xl">
         {/* Sidebar */}
         <div className={cn(
-            "w-full md:w-80 border-r flex-col h-full bg-white",
+            "w-full md:w-80 border-r flex-col h-full min-h-0 bg-white",
             selectedContact ? "hidden md:flex" : "flex"
         )}>
             <div className="p-4 border-b">
@@ -175,7 +179,7 @@ export default function CustomerChat() {
                     <Input placeholder="Cari inspektor..." className="pl-10 rounded-xl bg-slate-50 border-none" />
                 </div>
             </div>
-            <ScrollArea className="flex-1">
+            <ScrollArea className="flex-1 min-h-0">
                 {loading ? (
                     <div className="flex flex-col items-center justify-center py-12">
                         <Loader2 className="h-8 w-8 text-blue-600 animate-spin mb-4" />

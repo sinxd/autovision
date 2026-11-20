@@ -11,7 +11,7 @@ import { useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import * as chatService from "@/lib/chatService";
-import { useChatRealtime } from "@/lib/realtime";
+import { useChatRealtime, gulirKePesanTerakhir } from "@/lib/realtime";
 import api, { getFileUrl } from "@/lib/api";
 
 export default function InspectorChat() {
@@ -117,11 +117,15 @@ export default function InspectorChat() {
     }
   }, [selectedContact, realtime]);
 
-  /* useEffect(() => {
-    if (scrollRef.current) {
-        scrollRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [messages]); */
+  // Gulir ke pesan terbaru hanya saat ada pesan baru atau kontak berganti,
+  // supaya polling tidak menarik paksa saat pengguna sedang membaca pesan lama.
+  const idPesanTerakhir = messages.length ? messages[messages.length - 1].id : null;
+  const kontakSebelumnya = useRef<any>(null);
+  useEffect(() => {
+    const gantiKontak = kontakSebelumnya.current !== selectedContact?.id;
+    kontakSebelumnya.current = selectedContact?.id;
+    gulirKePesanTerakhir(scrollRef.current, !gantiKontak);
+  }, [idPesanTerakhir, selectedContact?.id]);
 
   const handleSend = async () => {
     if (!inputText.trim() || !selectedContact) return;
@@ -165,10 +169,10 @@ export default function InspectorChat() {
         subtitle="Berikan update langsung kepada konsumen terkait kondisi kendaraannya."
       />
 
-      <Card className="h-[calc(100vh-14rem)] border-none shadow-xl shadow-slate-200/50 overflow-hidden flex flex-col md:flex-row rounded-3xl bg-white">
+      <Card className="h-[calc(100vh-14rem)] border-none shadow-xl shadow-slate-200/50 py-0 gap-0 overflow-hidden flex flex-col md:flex-row rounded-3xl bg-white">
         {/* Sidebar */}
         <div className={cn(
-            "w-full md:w-80 border-r flex-col h-full",
+            "w-full md:w-80 border-r flex-col h-full min-h-0",
             selectedContact ? "hidden md:flex" : "flex"
         )}>
             <div className="p-6 border-b">
@@ -177,7 +181,7 @@ export default function InspectorChat() {
                     <Input placeholder="Cari konsumen..." className="pl-10 rounded-2xl bg-slate-50 border-none h-12" />
                 </div>
             </div>
-            <ScrollArea className="flex-1">
+            <ScrollArea className="flex-1 min-h-0">
                 {loading ? (
                     <div className="flex flex-col items-center justify-center py-12">
                         <Loader2 className="h-8 w-8 text-blue-600 animate-spin mb-4" />
