@@ -547,20 +547,21 @@ export default function CustomerBookingDetail() {
 
                                 {/* Rincian status pembayaran */}
                                 <div className="bg-white/10 rounded-2xl p-4 mb-4 space-y-2 text-sm">
-                                    <div className="flex items-center justify-between gap-3">
+                                    {/* flex-wrap: label status yang panjang (mis. "Pembayaran Kedaluwarsa") turun ke baris berikutnya, tidak keluar kartu */}
+                                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                                         <span className="text-blue-100 flex items-center gap-2"><CreditCard size={14} /> Status</span>
-                                        <PaymentBadge status={booking.payment_status} />
+                                        <PaymentBadge status={booking.payment_status} className="max-w-full whitespace-normal" />
                                     </div>
                                     {labelMetodeBayar(booking.payment_type) && (
-                                        <div className="flex items-center justify-between gap-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                                             <span className="text-blue-100 whitespace-nowrap">Metode</span>
                                             <span className="font-bold text-right">{labelMetodeBayar(booking.payment_type)}</span>
                                         </div>
                                     )}
                                     {booking.midtrans_order_id && (
-                                        <div className="flex items-center justify-between gap-3">
-                                            <span className="text-blue-100 whitespace-nowrap">No. Order</span>
-                                            <span className="font-mono text-xs text-right break-all">{booking.midtrans_order_id}</span>
+                                        <div>
+                                            <span className="text-blue-100 block">No. Order</span>
+                                            <span className="font-mono text-xs break-all">{booking.midtrans_order_id}</span>
                                         </div>
                                     )}
                                     {perluBayar && booking.payment_deadline && (
