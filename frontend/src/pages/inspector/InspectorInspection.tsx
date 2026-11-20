@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { RupiahInput } from "@/components/shared/RupiahInput";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn, formatTanggal } from "@/lib/utils";
+import { gulirKeAtasElemen } from "@/lib/gulir";
 import { decodeWMI } from "@/data/wmi";
 import api, { getFileUrl } from "@/lib/api";
 import { saveDraft, markSynced, getPendingDrafts } from "@/lib/offlineDraft";
@@ -1113,6 +1114,11 @@ export default function InspectorInspection() {
         return true;
     };
 
+    // Pindah tab (Selanjutnya/Sebelumnya di bawah form): gulir ke atas kartu form
+    // supaya tab berikutnya terlihat dari awal.
+    const kartuFormRef = useRef<HTMLDivElement>(null);
+    useEffect(() => { gulirKeAtasElemen(kartuFormRef.current); }, [activeTab]);
+
     // ─── Navigation with validation ────────────────────────────────────────────
     const handleNext = () => {
         const currIdx = TABS.indexOf(activeTab);
@@ -1473,7 +1479,7 @@ export default function InspectorInspection() {
             )}
 
             {/* Main card — background inspeksi kuning (#4) */}
-            <div className="bg-amber-50 rounded-3xl shadow-xl shadow-amber-200/40 ring-1 ring-amber-200/60 overflow-hidden min-h-[70vh] flex flex-col">
+            <div ref={kartuFormRef} className="bg-amber-50 rounded-3xl shadow-xl shadow-amber-200/40 ring-1 ring-amber-200/60 overflow-hidden min-h-[70vh] flex flex-col">
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col flex-1">
                     {/* Tab bar */}
                     {/* Hanya boleh geser ke samping (layar sempit). Tinggi TabsList bawaan

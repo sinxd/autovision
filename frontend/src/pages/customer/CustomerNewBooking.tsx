@@ -30,6 +30,7 @@ import { useNotifications } from "@/context/NotificationContext";
 import { cn, formatTanggal } from "@/lib/utils";
 import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
 import { InputTanggal } from "@/components/shared/InputTanggal";
+import { gulirKeAtasHalaman } from "@/lib/gulir";
 import PublicNavbar from "@/components/layout/PublicNavbar";
 import LocationPicker from "@/components/shared/LocationPicker";
 import { motion, AnimatePresence } from "motion/react";
@@ -162,6 +163,13 @@ export default function CustomerNewBooking() {
     }, []);
     const currentCategory = categories.find(c => String(c.id) === String(formData.category_id));
     const inspectionPrice = currentCategory?.price ?? 0;
+
+    // Setiap pindah langkah (Selanjutnya/Kembali), tampilan kembali ke atas halaman.
+    const langkahAwal = useRef(true);
+    useEffect(() => {
+        if (langkahAwal.current) { langkahAwal.current = false; return; }
+        gulirKeAtasHalaman();
+    }, [step]);
 
     const nextStep = () => setStep(s => Math.min(s + 1, 4));
     const prevStep = () => setStep(s => Math.max(s - 1, 1));
