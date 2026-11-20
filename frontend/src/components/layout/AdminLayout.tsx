@@ -189,7 +189,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-y-auto p-4 lg:p-8">
+        <main data-gulir-utama className="flex-1 overflow-y-auto p-4 lg:p-8">
           {children}
         </main>
       </div>

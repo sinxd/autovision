@@ -2,7 +2,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
-import { useState, useEffect, ReactNode, isValidElement } from "react";
+import { useState, useEffect, useRef, ReactNode, isValidElement } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface DataTableProps<T> {
@@ -38,6 +38,29 @@ export function DataTable<T>({ columns, data, searchPlaceholder, searchKey, isLo
 
   useEffect(() => { setCurrentPage(1); }, [resetKey]);
 
+  // Tombol Sebelum/Lanjut: gulir ke bagian atas tabel (bukan ke atas halaman) bila
+  // bagian atasnya sudah tidak terlihat, supaya baris pertama langsung tampak.
+  const kotakRef = useRef<HTMLDivElement>(null);
+  const gulirSetelahPindah = useRef(false);
+  const pindahHalaman = (n: number) => { gulirSetelahPindah.current = true; setCurrentPage(n); };
+  useEffect(() => {
+    if (!gulirSetelahPindah.current) return;
+    gulirSetelahPindah.current = false;
+    const el = kotakRef.current;
+    if (!el) return;
+    let area = el.parentElement;
+    while (area && !(/(auto|scroll)/.test(getComputedStyle(area).overflowY) && area.scrollHeight > area.clientHeight)) {
+      area = area.parentElement;
+    }
+    const atasTabel = el.getBoundingClientRect().top;
+    if (area) {
+      const atasArea = area.getBoundingClientRect().top;
+      if (atasTabel < atasArea) area.scrollBy({ top: atasTabel - atasArea - 16, behavior: "smooth" });
+    } else if (atasTabel < 80) {
+      window.scrollBy({ top: atasTabel - 80, behavior: "smooth" }); // 80 = tinggi header lengket + jarak
+    }
+  }, [currentPage]);
+
   const filteredData = data.filter((item) => {
     if (!searchTerm || !searchKey) return true;
     const value = String((item as any)[searchKey] ?? "").toLowerCase();
@@ -51,7 +74,7 @@ export function DataTable<T>({ columns, data, searchPlaceholder, searchKey, isLo
   const paginatedData = filteredData.slice(startIndex, startIndex + itemsPerPage);
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
+    <div ref={kotakRef} className="bg-white rounded-xl shadow-sm border overflow-hidden">
       <div className="p-4 border-b flex items-center justify-between gap-4">
         <div className="relative max-w-xs w-full">
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -164,7 +187,7 @@ export function DataTable<T>({ columns, data, searchPlaceholder, searchKey, isLo
                 variant="outline" 
                 size="sm" 
                 disabled={page === 1}
-                onClick={() => setCurrentPage(page - 1)}
+                onClick={() => pindahHalaman(page - 1)}
             >
               <ChevronLeft size={16} className="mr-1" /> Sebelum
             </Button>
@@ -172,7 +195,7 @@ export function DataTable<T>({ columns, data, searchPlaceholder, searchKey, isLo
                 variant="outline" 
                 size="sm"
                 disabled={page === totalPages}
-                onClick={() => setCurrentPage(page + 1)}
+                onClick={() => pindahHalaman(page + 1)}
             >
               Lanjut <ChevronRight size={16} className="ml-1" />
             </Button>

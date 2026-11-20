@@ -134,7 +134,7 @@ export default function InspectorLayout({ children }: { children: ReactNode }) {
             </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 lg:p-10 pt-0">
+        <main data-gulir-utama className="flex-1 overflow-y-auto p-4 lg:p-10 pt-0">
           {children}
         </main>
       </div>
