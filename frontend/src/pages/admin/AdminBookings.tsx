@@ -6,7 +6,8 @@ import { KeteranganBatasInspeksi } from "@/components/shared/BatasWaktuInspeksi"
 import { Button } from "@/components/ui/button";
 import {
     UserPlus, MapPin, Loader2, Phone, Car, Clock, ShieldCheck, XCircle, FileText,
-    ArrowLeft, User, Mail, CreditCard, AlertTriangle, ExternalLink, Star, Info, CalendarClock, Images, Download
+    ArrowLeft, User, Mail, CreditCard, AlertTriangle, ExternalLink, Star, Info, CalendarClock, Images, Download,
+    Trash2, FlaskConical
 } from "lucide-react";
 import { useState, useEffect, useMemo, type ReactNode, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -28,6 +29,7 @@ import {
     SelectValue
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { useSandbox } from "@/context/SandboxContext";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import api from "@/lib/api";
 import { Input } from "@/components/ui/input";
@@ -168,6 +170,26 @@ export default function AdminBookings() {
 
   // Halaman detail booking (/admin/bookings/:id)
   const [detail, setDetail] = useState<any>(null);
+  // Hapus booking (hanya saat mode sandbox menyala; backend juga memeriksa)
+  const { sandbox } = useSandbox();
+  const [hapusTarget, setHapusTarget] = useState<any>(null);
+  const [menghapus, setMenghapus] = useState(false);
+  const hapusBooking = async () => {
+    if (!hapusTarget) return;
+    setMenghapus(true);
+    try {
+      const res = await api.delete(`/admin/bookings/${hapusTarget.id}`);
+      toast.success(res.data?.message || "Booking dihapus.");
+      setHapusTarget(null);
+      setDetail(null);
+      navigate('/admin/bookings');
+      fetchData();
+    } catch (e: any) {
+      toast.error(e.response?.data?.message || "Gagal menghapus booking.");
+    } finally {
+      setMenghapus(false);
+    }
+  };
   const [detailLoading, setDetailLoading] = useState(false);
 
   // Modals
@@ -758,6 +780,21 @@ export default function AdminBookings() {
             )}
           </div>
         </div>
+
+        {/* Mode sandbox: hapus booking uji coba beserta seluruh datanya */}
+        {sandbox && (
+          <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50/60 p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+            <FlaskConical size={20} className="text-amber-600 shrink-0" />
+            <div className="flex-1">
+              <p className="font-bold text-slate-800">Hapus booking ini (mode sandbox)</p>
+              <p className="text-sm text-slate-600">Booking, hasil inspeksi, foto, pembayaran, refund, ulasan, saldo inspektor, dan notifikasinya dihapus permanen. Tombol ini hanya muncul saat mode sandbox menyala.</p>
+            </div>
+            <Button variant="outline" className="h-10 gap-2 border-red-200 bg-white text-red-600 hover:bg-red-50 hover:text-red-700"
+              onClick={() => setHapusTarget(b)}>
+              <Trash2 size={16} /> Hapus Booking
+            </Button>
+          </div>
+        )}
       </div>
     );
   };
@@ -1104,6 +1141,24 @@ export default function AdminBookings() {
       </Dialog>
 
       <MediaLightbox items={mediaDetail} index={mediaIdx} onClose={() => setMediaIdx(null)} onChange={setMediaIdx} />
+
+      {/* Konfirmasi hapus booking (mode sandbox) */}
+      <Dialog open={!!hapusTarget} onOpenChange={(o) => { if (!o && !menghapus) setHapusTarget(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Hapus booking {hapusTarget?.booking_number}?</DialogTitle>
+            <DialogDescription>
+              Booking beserta hasil inspeksi, foto, pembayaran, refund, ulasan, saldo inspektor, dan notifikasinya akan dihapus permanen dan tidak bisa dikembalikan.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setHapusTarget(null)} disabled={menghapus}>Batal</Button>
+            <Button className="bg-red-600 hover:bg-red-700 gap-2" onClick={hapusBooking} disabled={menghapus}>
+              {menghapus ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Hapus Permanen
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!cancelTarget} onOpenChange={(o) => { if (!o) setCancelTarget(null); }}>
         <DialogContent className="max-w-md rounded-2xl">

@@ -5,6 +5,7 @@ const { protect, authorize } = require('../middleware/auth');
 const wallet = require('../controllers/walletController');
 const refund = require('../controllers/refundController');
 const upload = require('../middleware/upload');
+const sandbox = require('../controllers/sandboxController');
 
 router.use(protect);
 router.use(authorize('admin'));
@@ -32,6 +33,8 @@ router.put('/users/:id/status', adminController.toggleUserStatus);
 router.put('/bookings/:id/assign', adminController.assignInspector);
 router.get('/inspectors/:id/schedule', adminController.getInspectorSchedule);
 router.put('/bookings/:id', adminController.updateBookingAdmin);
+// Hapus booking beserta inspeksinya — hanya saat mode sandbox menyala
+router.delete('/bookings/:id', sandbox.hapusBookingSandbox);
 router.get('/contact-messages', adminController.getContactMessages);
 router.delete('/contact-messages/:id', adminController.deleteContactMessage);
 
