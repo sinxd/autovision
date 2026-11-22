@@ -34,7 +34,7 @@ export function InputTanggal({ value, onChange, min, max, required, disabled, id
           className
         )}>
         <CalendarIcon size={16} className="shrink-0 text-slate-400" />
-        <span className={value ? "text-slate-900" : "text-muted-foreground"}>{value ? formatTanggal(value) : placeholder}</span>
+        <span className={value ? "text-slate-900" : "font-normal text-muted-foreground"}>{value ? formatTanggal(value) : placeholder}</span>
       </button>
       <input ref={ref} type="date" tabIndex={-1} aria-hidden="true" value={value} min={min} max={max}
         required={required} disabled={disabled} onChange={(e) => onChange(e.target.value)}

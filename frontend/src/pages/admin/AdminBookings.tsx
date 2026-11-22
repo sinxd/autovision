@@ -2,6 +2,7 @@ import AdminLayout from "@/components/layout/AdminLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { DataTable } from "@/components/shared/DataTable";
 import { StatusBadge, PaymentBadge, labelMetodeBayar } from "@/components/shared/StatusBadge";
+import { KeteranganBatasInspeksi } from "@/components/shared/BatasWaktuInspeksi";
 import { Button } from "@/components/ui/button";
 import {
     UserPlus, MapPin, Loader2, Phone, Car, Clock, ShieldCheck, XCircle, FileText,
@@ -57,12 +58,13 @@ const linkWhatsApp = (hp?: string | null) => {
 // Satu label yang menjelaskan posisi booking & apa yang perlu dilakukan (dan oleh siapa),
 // supaya admin tidak perlu menebak dari kombinasi status booking + status bayar + inspektor.
 type Langkah = 'bayar' | 'tugaskan' | 'respons' | 'jadwal_ulang' | 'konfirmasi_jadwal' | 'terjadwal'
-  | 'berlangsung' | 'verifikasi' | 'selesai' | 'batal';
+  | 'berlangsung' | 'terlambat' | 'verifikasi' | 'selesai' | 'batal';
 const langkahOf = (b: any): Langkah => {
   if (b.status === 'cancelled') return 'batal';
   if (b.status === 'completed') return 'selesai';
   if (b.status === 'pending_review') return 'verifikasi';
-  if (b.status === 'in_progress') return 'berlangsung';
+  // Batas 24 jam pengiriman laporan terlewati (sisa_detik_laporan negatif, dari GET /bookings)
+  if (b.status === 'in_progress') return Number(b.sisa_detik_laporan) < 0 ? 'terlambat' : 'berlangsung';
   if (b.status === 'needs_reschedule') return 'jadwal_ulang';
   if (b.status === 'reschedule_pending') return 'konfirmasi_jadwal';
   if (b.status === 'confirmed') return 'terjadwal';
@@ -84,7 +86,9 @@ const LANGKAH: Record<Langkah, { label: string; ket: string; admin: boolean; cls
   terjadwal: { label: 'Terjadwal', admin: false, cls: 'text-indigo-700 bg-indigo-50 border-indigo-200',
     ket: 'Inspektor sudah menerima tugas. Inspeksi dimulai oleh inspektor pada tanggal jadwal.' },
   berlangsung: { label: 'Inspeksi berlangsung', admin: false, cls: 'text-violet-700 bg-violet-50 border-violet-200',
-    ket: 'Inspektor sedang mengisi hasil inspeksi.' },
+    ket: 'Inspektor sedang mengisi hasil inspeksi. Laporan wajib dikirim dalam 24 jam sejak inspeksi dimulai.' },
+  terlambat: { label: 'Laporan terlambat', admin: true, cls: 'text-red-700 bg-red-50 border-red-200',
+    ket: 'Inspektor belum mengirim laporan melewati batas 24 jam sejak inspeksi dimulai. Hubungi inspektor; laporan tetap bisa dikirim dan akan ditandai terlambat.' },
   verifikasi: { label: 'Verifikasi hasil', admin: true, cls: 'text-orange-700 bg-orange-50 border-orange-200',
     ket: 'Inspektor sudah mengirim hasil inspeksi. Periksa lalu setujui atau kembalikan untuk revisi.' },
   selesai: { label: 'Selesai', admin: false, cls: 'text-green-700 bg-green-50 border-green-200',
@@ -102,7 +106,7 @@ const TAB: { kunci: string; label: string; cocok: (b: any) => boolean }[] = [
   { kunci: 'respons', label: 'Menunggu Inspektor', cocok: b => langkahOf(b) === 'respons' },
   { kunci: 'jadwal', label: 'Jadwal Ulang', cocok: b => ['jadwal_ulang', 'konfirmasi_jadwal'].includes(langkahOf(b)) },
   { kunci: 'terjadwal', label: 'Terjadwal', cocok: b => langkahOf(b) === 'terjadwal' },
-  { kunci: 'berlangsung', label: 'Berlangsung', cocok: b => langkahOf(b) === 'berlangsung' },
+  { kunci: 'berlangsung', label: 'Berlangsung', cocok: b => ['berlangsung', 'terlambat'].includes(langkahOf(b)) },
   { kunci: 'verifikasi', label: 'Perlu Verifikasi', cocok: b => langkahOf(b) === 'verifikasi' },
   { kunci: 'selesai', label: 'Selesai', cocok: b => langkahOf(b) === 'selesai' },
   { kunci: 'batal', label: 'Dibatalkan', cocok: b => langkahOf(b) === 'batal' },
@@ -114,8 +118,8 @@ const URUTAN: Record<string, string> = {
 };
 // Urutan bawaan: yang butuh tindakan admin muncul duluan.
 const PRIORITAS: Record<Langkah, number> = {
-  verifikasi: 0, jadwal_ulang: 1, tugaskan: 2, respons: 3, bayar: 4, konfirmasi_jadwal: 5,
-  terjadwal: 6, berlangsung: 7, selesai: 8, batal: 9,
+  verifikasi: 0, terlambat: 1, jadwal_ulang: 2, tugaskan: 3, respons: 4, bayar: 5, konfirmasi_jadwal: 6,
+  terjadwal: 7, berlangsung: 8, selesai: 9, batal: 10,
 };
 
 // Baris info "label: nilai" pada halaman detail.
@@ -468,6 +472,7 @@ export default function AdminBookings() {
               {b.inspector_accepted ? 'Sudah menerima tugas' : 'Belum merespons'}
             </span>
             {bedaKota && <span className="text-[11px] font-semibold text-amber-600">Kota tugas: {ins.city_name}</span>}
+            <KeteranganBatasInspeksi b={b} />
           </div>
         );
       }
@@ -532,6 +537,7 @@ export default function AdminBookings() {
               <span className="text-xs font-black text-blue-600 bg-blue-50 px-3 py-1 rounded-full uppercase tracking-widest">{b.booking_number}</span>
               <StatusBadge status={b.status} paymentStatus={b.payment_status ?? null} />
               <PaymentBadge status={b.payment_status} />
+              <KeteranganBatasInspeksi b={b} className="text-xs" />
             </div>
             <h1 className="text-3xl font-black text-slate-900">{namaKendaraan(b)}</h1>
             <p className="text-sm text-slate-500 mt-1">Dipesan pada {formatTanggalJam(b.created_at, { weekday: true })}</p>

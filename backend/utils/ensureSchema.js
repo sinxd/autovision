@@ -3,6 +3,7 @@
 // pengaman agar tidak muncul error "Unknown column ..." bila ada migrasi SQL yang
 // belum sempat dijalankan manual di phpMyAdmin.
 const db = require('../config/db');
+const { SQL_BATAS_BARU } = require('./batasInspeksi');
 
 async function columnExists(table, column) {
   const [r] = await db.execute(
@@ -336,6 +337,20 @@ async function ensureSchema() {
          ('fee_percent_mobil','70'), ('fee_percent_motor','70'), ('sandbox_mode','0')
        ON DUPLICATE KEY UPDATE setting_key = setting_key`
     );
+
+    // Batas waktu pengisian laporan inspeksi 24 jam (lihat utils/batasInspeksi.js).
+    // TIMESTAMP (bukan DATETIME) agar tetap benar bila zona waktu server diubah.
+    await addColumn('inspections', 'deadline_at', 'deadline_at TIMESTAMP NULL DEFAULT NULL');
+    await addColumn('inspections', 'deadline_reminded', 'deadline_reminded TINYINT(1) NOT NULL DEFAULT 0');
+    await addColumn('inspections', 'late_notified', 'late_notified TINYINT(1) NOT NULL DEFAULT 0');
+    await addColumn('inspections', 'submitted_late', 'submitted_late TINYINT(1) NOT NULL DEFAULT 0');
+    // Inspeksi yang sudah berjalan sebelum fitur ini ada diberi 24 jam sejak server
+    // diperbarui (bukan sejak dimulai), supaya tidak langsung dianggap terlambat.
+    const [isiBatas] = await db.execute(
+      `UPDATE inspections SET deadline_at = ${SQL_BATAS_BARU}
+        WHERE status = 'in_progress' AND deadline_at IS NULL`
+    );
+    if (isiBatas.affectedRows) console.log(`[schema] batas 24 jam diisi untuk ${isiBatas.affectedRows} inspeksi berjalan.`);
 
     console.log('[schema] ensureSchema selesai.');
   } catch (e) {

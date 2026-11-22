@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/context/AuthContext";
 import { useSandbox } from "@/context/SandboxContext";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { KeteranganBatasInspeksi } from "@/components/shared/BatasWaktuInspeksi";
 import { MapPin, Calendar, Car, ArrowRight, Play, CheckCircle2, Loader2, Phone } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -158,6 +159,8 @@ export default function InspectorBookings() {
                 <span className="text-[10px] font-black tracking-widest text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-100 uppercase">Order #{b.booking_number}</span>
                 <StatusBadge status={b.status} />
               </div>
+              {/* Batas 24 jam pengiriman laporan (sisa waktu / terlambat) */}
+              <KeteranganBatasInspeksi b={b} className="block -mt-4 mb-5 text-right" />
 
               <div className="flex items-center gap-5 mb-8">
                 <div className="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center text-slate-500 group-hover:bg-blue-600 group-hover:text-white transition-colors duration-500">
@@ -272,13 +275,16 @@ export default function InspectorBookings() {
                 </Button>
               ) : (
                 // Diterima & terkonfirmasi -> Mulai Inspeksi (set in_progress lalu buka form)
-                <Button
-                  onClick={() => startInspection(b.id)}
-                  disabled={busyId === b.id}
-                  className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 rounded-2xl font-bold py-6 shadow-xl shadow-blue-100 gap-2"
-                >
-                  {busyId === b.id ? <Loader2 size={18} className="animate-spin" /> : <>Mulai Inspeksi <Play size={18} fill="currentColor" /></>}
-                </Button>
+                <>
+                  <Button
+                    onClick={() => startInspection(b.id)}
+                    disabled={busyId === b.id}
+                    className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 rounded-2xl font-bold py-6 shadow-xl shadow-blue-100 gap-2"
+                  >
+                    {busyId === b.id ? <Loader2 size={18} className="animate-spin" /> : <>Mulai Inspeksi <Play size={18} fill="currentColor" /></>}
+                  </Button>
+                  <p className="mt-2 text-center text-[11px] text-slate-400">Setelah dimulai, laporan wajib dikirim ke admin dalam 24 jam.</p>
+                </>
               )}
               {!!b.inspector_accepted && !['completed', 'cancelled', 'pending_review', 'needs_reschedule'].includes(b.status) && (
                 <button

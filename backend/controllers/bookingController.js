@@ -254,6 +254,9 @@ const getBookings = async (req, res) => {
              -- untuk hanya menampilkan booking yang laporannya benar-benar tersedia).
              ins.status AS inspection_status, ins.brand AS report_brand, ins.model AS report_model,
              ins.variant AS report_variant, ins.year AS report_year,
+             -- Batas 24 jam pengisian laporan (utils/batasInspeksi.js): sisa detik
+             -- (negatif = terlambat) dan penanda laporan dikirim melewati batas.
+             TIMESTAMPDIFF(SECOND, NOW(), ins.deadline_at) AS sisa_detik_laporan, ins.submitted_late AS laporan_terlambat,
              ${sqlBatasBayar('b')} AS payment_deadline
       FROM bookings b
       JOIN users u ON b.customer_id = u.id
@@ -294,6 +297,8 @@ const getBookingById = async (req, res) => {
               c.name as city_name, cb.name as brand_name, COALESCE(b.inspection_price, vcat.price, cb.inspection_price) AS inspection_price,
               cm.name as model_name, cv.name as variant_name, vcat.name as category_name,
               i.name as inspector_name,
+              (SELECT TIMESTAMPDIFF(SECOND, NOW(), x.deadline_at) FROM inspections x WHERE x.booking_id = b.id) AS sisa_detik_laporan,
+              (SELECT x.submitted_late FROM inspections x WHERE x.booking_id = b.id) AS laporan_terlambat,
               ${sqlBatasBayar('b')} AS payment_deadline
        FROM bookings b
        JOIN users u ON b.customer_id = u.id

@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import {
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { InputTanggal } from "@/components/shared/InputTanggal";
+import { BannerBatasInspeksi } from "@/components/shared/BatasWaktuInspeksi";
 import { Textarea } from "@/components/ui/textarea";
 import {
     ChevronRight, ChevronLeft, Camera, Check,
@@ -1478,6 +1478,9 @@ export default function InspectorInspection() {
                 </div>
             )}
 
+            {/* Batas 24 jam pengiriman laporan: hitung mundur / peringatan terlambat */}
+            <BannerBatasInspeksi inspectionId={inspectionId} terkunci={isLocked} />
+
             {/* Main card — background inspeksi kuning (#4) */}
             <div ref={kartuFormRef} className="bg-amber-50 rounded-3xl shadow-xl shadow-amber-200/40 ring-1 ring-amber-200/60 overflow-hidden min-h-[70vh] flex flex-col">
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col flex-1">
@@ -1593,6 +1596,14 @@ export default function InspectorInspection() {
                                 ].map(f => (
                                     <div key={f.key} className="space-y-2">
                                         <Label className="text-xs font-bold text-slate-500 uppercase tracking-widest">{f.label}</Label>
+                                        {f.type === "date" ? (
+                                            <InputTanggal
+                                                value={String(inspectionData[f.key] || "").slice(0, 10)}
+                                                onChange={(v) => setInspectionData((p: any) => ({ ...p, [f.key]: v }))}
+                                                disabled={isLocked}
+                                                className={`py-6 rounded-xl ${f.cls}`}
+                                            />
+                                        ) : (
                                         <Input
                                             type={f.type}
                                             value={inspectionData[f.key]}
@@ -1600,6 +1611,7 @@ export default function InspectorInspection() {
                                             placeholder={f.placeholder}
                                             className={`py-6 rounded-xl ${f.cls} placeholder:font-normal placeholder:normal-case placeholder:text-slate-400`}
                                         />
+                                        )}
                                     </div>
                                 ))}
                                 {/* Odometer: pemisah ribuan + toggle KM/Miles */}

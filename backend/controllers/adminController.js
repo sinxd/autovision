@@ -190,7 +190,7 @@ const updateBookingAdmin = async (req, res) => {
     // inspektor baru dapat melanjutkan pengisian formulir.
     if (notifyNewInspector) {
       await db.execute(
-        "UPDATE inspections SET inspector_id = ? WHERE booking_id = ? AND status IN ('pending', 'in_progress')",
+        "UPDATE inspections SET inspector_id = ?, deadline_at = IF(status = 'in_progress', DATE_ADD(NOW(), INTERVAL 24 HOUR), deadline_at), deadline_reminded = 0, late_notified = 0 WHERE booking_id = ? AND status IN ('pending', 'in_progress')",
         [notifyNewInspector, booking_id]
       );
     }

@@ -84,9 +84,12 @@ function SelectContent({
   children,
   side = "bottom",
   sideOffset = 4,
-  align = "center",
+  align = "start",
   alignOffset = 0,
-  alignItemWithTrigger = true,
+  // false: daftar pilihan selalu muncul tepat di bawah kotak pilihan.
+  // Bawaannya (true) menggeser daftar agar item terpilih menimpa kotaknya, sehingga
+  // daftar bisa muncul jauh dari kotak (mis. menutupi kolom lain di form inspeksi).
+  alignItemWithTrigger = false,
   ...props
 }: SelectPrimitive.Popup.Props &
   Pick<

@@ -103,9 +103,9 @@ const startInspection = async (req, res) => {
       result = await simpanDenganNomorBaru('INS', 'inspections', 'inspection_number', booking.vehicle_type, async (nomor) => {
         const [hasil] = await db.execute(
           `INSERT INTO inspections (
-            inspection_number, booking_id, inspector_id, status,
+            inspection_number, booking_id, inspector_id, status, deadline_at,
             plate_number, brand, model, year, vehicle_type
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ) VALUES (?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL 24 HOUR), ?, ?, ?, ?, ?)`,
           [
             nomor, bookingId, booking.inspector_id || inspectorId, 'in_progress',
             booking.plate_number || null, booking.brand_name || '', booking.model_name || '',
@@ -287,7 +287,7 @@ const completeInspection = async (req, res) => {
 
     // Inspektor selesai -> status menunggu verifikasi admin (bukan langsung completed)
     await db.execute(
-      'UPDATE inspections SET status = "pending_review" WHERE id = ?',
+      'UPDATE inspections SET status = "pending_review", submitted_late = IF(NOW() > deadline_at, 1, submitted_late) WHERE id = ?',
       [inspectionId]
     );
 
@@ -572,6 +572,10 @@ const verifyInspection = async (req, res) => {
   }
 };
 
+// Batas waktu pengisian laporan 24 jam. Dipakai fungsi revisi & getBatasWaktu di bawah;
+// startInspection dan completeInspection menulis aturan yang sama langsung di SQL-nya.
+const { BATAS_INSPEKSI_JAM, SQL_BATAS_BARU, sqlSisaDetik } = require('../utils/batasInspeksi');
+
 // @desc    Admin rejects an inspection (requests revision)
 // @route   POST /api/inspections/:id/reject
 // @access  Private (Admin)
@@ -601,9 +605,13 @@ const rejectInspection = async (req, res) => {
     );
     const bookingNumber = bookingDetails[0]?.booking_number || '';
 
-    // Dikembalikan ke inspektor untuk revisi
+    // Dikembalikan ke inspektor untuk revisi; inspektor diberi 24 jam baru
+    // (pengingat & penanda notifikasi terlambat diulang dari awal).
     await db.execute(
-      'UPDATE inspections SET status = "in_progress" WHERE id = ?',
+      `UPDATE inspections
+          SET status = "in_progress", deadline_at = ${SQL_BATAS_BARU},
+              deadline_reminded = 0, late_notified = 0
+        WHERE id = ?`,
       [inspectionId]
     );
     await db.execute(
@@ -618,7 +626,7 @@ const rejectInspection = async (req, res) => {
       [
         inspectorId,
         'Revisi Hasil Inspeksi',
-        `Hasil inspeksi ${bookingNumber} perlu diperbaiki${reason ? `. Catatan admin: ${reason}` : '.'}`,
+        `Hasil inspeksi ${bookingNumber} perlu diperbaiki${reason ? `. Catatan admin: ${String(reason).trim().replace(/[.\s]+$/, '')}.` : '.'} Kirim kembali dalam ${BATAS_INSPEKSI_JAM} jam.`,
         'warning',
         bookingId
       ]
@@ -835,9 +843,37 @@ const getVinHistory = async (req, res) => {
   }
 };
 
-module.exports = { 
-  startInspection, updateInspection, completeInspection, 
+// @desc    Sisa waktu pengisian laporan (hitung mundur di form inspeksi)
+// @route   GET /api/inspections/:id/batas-waktu
+// @access  Private (Inspektor pemilik / Admin)
+const getBatasWaktu = async (req, res) => {
+  try {
+    const [rows] = await db.execute(
+      `SELECT i.inspector_id, i.status, i.submitted_late, ${sqlSisaDetik('i')} AS sisa_detik
+         FROM inspections i WHERE i.id = ?`,
+      [req.params.id]
+    );
+    if (rows.length === 0) return res.status(404).json({ message: 'Inspeksi tidak ditemukan' });
+    const r = rows[0];
+    if (req.user.role !== 'admin' && Number(r.inspector_id) !== Number(req.user.id)) {
+      return res.status(403).json({ message: 'Anda tidak berhak melihat inspeksi ini.' });
+    }
+    res.json({
+      status: r.status,
+      batas_jam: BATAS_INSPEKSI_JAM,
+      // null bila inspeksi belum punya batas (mis. data lama yang sudah selesai)
+      sisa_detik: r.sisa_detik === null ? null : Number(r.sisa_detik),
+      submitted_late: !!r.submitted_late,
+    });
+  } catch (e) {
+    console.error('[inspection] getBatasWaktu:', e.message);
+    res.status(500).json({ message: 'Gagal memuat batas waktu inspeksi.' });
+  }
+};
+
+module.exports = {
+  startInspection, updateInspection, completeInspection,
   getInspectionByBookingId, downloadInspectionPDF,
   verifyInspection, rejectInspection,
-  getMarketValue, compareInspections, getVinHistory
+  getMarketValue, compareInspections, getVinHistory, getBatasWaktu
 };

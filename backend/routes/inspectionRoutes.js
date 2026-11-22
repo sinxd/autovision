@@ -4,7 +4,7 @@ const {
     startInspection, updateInspection, 
     completeInspection, getInspectionByBookingId,
     downloadInspectionPDF, verifyInspection, rejectInspection,
-    getMarketValue, compareInspections, getVinHistory
+    getMarketValue, compareInspections, getVinHistory, getBatasWaktu
 } = require('../controllers/inspectionController');
 const { protect, authorize } = require('../middleware/auth');
 const upload = require('../middleware/upload');
@@ -27,6 +27,7 @@ router.get('/market-value', getMarketValue);
 router.post('/:bookingId/start', startInspection);
 router.put('/:id', updateInspection);
 router.post('/:id/complete', completeInspection);
+router.get('/:id/batas-waktu', getBatasWaktu);
 
 // Upload image endpoint
 router.post('/upload', upload.single('inspection_image'), upload.compressImage, (req, res) => {

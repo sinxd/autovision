@@ -9,7 +9,6 @@ const path = require('path');
 dotenv.config();
 
 const app = express();
-app.set('trust proxy', 1); // di belakang Nginx: pakai IP asli pengunjung dari header X-Forwarded-For
 const server = http.createServer(app);
 // Socket.IO untuk percakapan waktu nyata (autentikasi JWT + kanal per pengguna).
 require('./utils/realtime').init(server);
@@ -80,5 +79,11 @@ server.listen(PORT, async () => {
     require('./utils/paymentExpiryScheduler').startPaymentExpiryScheduler();
   } catch (e) {
     console.error('Gagal memulai payment expiry scheduler:', e.message);
+  }
+  // Batas 24 jam pengisian laporan inspeksi: pengingat 3 jam sebelum & pemberitahuan terlambat
+  try {
+    require('./utils/inspectionDeadlineScheduler').startInspectionDeadlineScheduler();
+  } catch (e) {
+    console.error('Gagal memulai inspection deadline scheduler:', e.message);
   }
 });
