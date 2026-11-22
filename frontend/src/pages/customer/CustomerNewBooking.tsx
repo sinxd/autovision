@@ -126,7 +126,10 @@ export default function CustomerNewBooking() {
         const fetchCities = async () => {
             try {
                 const citiesData = await masterService.getCities();
-                setCities(citiesData);
+                // Kota yang sudah punya inspektor (aktif) di atas; kota yang belum dilayani
+                // tetap ditampilkan tetapi tidak bisa dipilih (lihat pilihan kota di langkah Lokasi).
+                setCities([...citiesData].sort((a: any, b: any) =>
+                    Number(b.is_active) - Number(a.is_active) || String(a.name).localeCompare(String(b.name))));
             } catch (error) {
                 toast.error("Gagal memuat data kota.");
             }
@@ -284,6 +287,7 @@ export default function CustomerNewBooking() {
         }
         if (step === 3) {
             return formData.city_id !== "" &&
+                Number(kotaTerpilih?.is_active) === 1 &&
                 formData.inspectionDate !== "" &&
                 formData.inspectionDate >= minDateStr &&
                 alamatWajar &&
@@ -567,9 +571,19 @@ export default function CustomerNewBooking() {
                                                     </SelectValue>
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    {cities.map(c => <SelectItem key={c.id} value={c.id.toString()}>{c.name}</SelectItem>)}
+                                                    {cities.map(c => Number(c.is_active) === 1
+                                                        ? <SelectItem key={c.id} value={c.id.toString()}>{c.name}</SelectItem>
+                                                        : <SelectItem key={c.id} value={c.id.toString()} disabled>
+                                                            {c.name} <span className="text-xs text-slate-400">(belum tersedia)</span>
+                                                          </SelectItem>)}
                                                 </SelectContent>
                                             </Select>
+                                            {cities.length > 0 && !cities.some(c => Number(c.is_active) === 1) && (
+                                                <p className="text-xs text-amber-600 font-medium">Belum ada kota yang dilayani saat ini. Silakan coba lagi nanti.</p>
+                                            )}
+                                            {kotaTerpilih && Number(kotaTerpilih.is_active) !== 1 && (
+                                                <p className="text-xs text-red-500 font-medium">Kota ini belum dilayani. Silakan pilih kota lain.</p>
+                                            )}
                                         </div>
                                         <div className="space-y-2">
                                             <Label className="text-sm font-bold text-slate-700">Tanggal Inspeksi</Label>
