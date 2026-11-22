@@ -9,6 +9,7 @@ const path = require('path');
 dotenv.config();
 
 const app = express();
+app.set('trust proxy', 1); // di belakang Nginx: pakai IP asli pengunjung dari header X-Forwarded-For
 const server = http.createServer(app);
 // Socket.IO untuk percakapan waktu nyata (autentikasi JWT + kanal per pengguna).
 require('./utils/realtime').init(server);
