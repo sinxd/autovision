@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useNotifications } from "@/context/NotificationContext";
 import {
@@ -44,6 +44,23 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
         return bookingId ? `/customer/booking/${bookingId}` : "/customer/booking";
     };
     const location = useLocation();
+    const halamanChat = location.pathname.startsWith("/customer/chat");
+
+    // Sedang mengetik di kolom teks (keyboard HP terbuka) -> menu bawah disembunyikan.
+    const [mengetik, setMengetik] = useState(false);
+    useEffect(() => {
+        const kolomTeks = (el: EventTarget | null) =>
+            el instanceof HTMLTextAreaElement ||
+            (el instanceof HTMLInputElement && ["text", "search", "email", "tel", "url", "password", "number"].includes(el.type));
+        const masuk = (e: FocusEvent) => setMengetik(kolomTeks(e.target));
+        const keluar = () => setMengetik(false);
+        document.addEventListener("focusin", masuk);
+        document.addEventListener("focusout", keluar);
+        return () => {
+            document.removeEventListener("focusin", masuk);
+            document.removeEventListener("focusout", keluar);
+        };
+    }, []);
     const navigate = useNavigate();
 
     const handleLogout = () => {
@@ -174,14 +191,19 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
             </header>
 
             {/* Main Content Area */}
-            <main className="flex-1 p-4 lg:p-8 max-w-7xl mx-auto w-full min-h-[calc(100vh-64px)]">
+            <main className={cn("flex-1 p-4 lg:p-8 max-w-7xl mx-auto w-full md:min-h-[calc(100vh-64px)]",
+                !halamanChat && "min-h-[calc(100vh-64px)]")}>
                 {children}
             </main>
 
-            <Footer />
+            {/* Di HP, halaman chat tampil penuh seperti aplikasi chat (tanpa footer) */}
+            <div className={halamanChat ? "hidden md:block" : undefined}>
+                <Footer />
+            </div>
 
-            {/* Mobile Nav */}
-            <nav className="md:hidden h-16 bg-white border-t shrink-0 flex items-center justify-around px-4 sticky bottom-0 z-50">
+            {/* Mobile Nav (disembunyikan selama mengetik agar ruang di atas keyboard lebih lega) */}
+            <nav className={cn("md:hidden h-16 bg-white border-t shrink-0 flex items-center justify-around px-4 sticky bottom-0 z-50",
+                mengetik && "hidden")}>
                 {navItems.map((item) => {
                     const isActive = location.pathname.startsWith(item.href);
                     return (

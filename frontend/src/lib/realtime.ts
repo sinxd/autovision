@@ -6,7 +6,7 @@
 // mengirim event "chat:message" setiap ada pesan baru untuk/dari pengguna ini.
 // Bila koneksi terputus, halaman chat tetap memakai polling sebagai cadangan.
 // ─────────────────────────────────────────────────────────────────────────────
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { io, type Socket } from "socket.io-client";
 
 export type ChatMessage = {
@@ -97,4 +97,25 @@ export function useChatRealtime(onMessage: (msg: ChatMessage) => void): boolean 
 export function gulirKePesanTerakhir(penanda: HTMLElement | null, halus = true) {
   const vp = penanda?.closest('[data-slot="scroll-area-viewport"]') as HTMLElement | null;
   if (vp) vp.scrollTo({ top: vp.scrollHeight, behavior: halus ? "smooth" : "auto" });
+}
+
+// Saat keyboard HP terbuka, area chat mengecil sehingga pesan terakhir bisa tertutup.
+// Selama kolom ketik di kartu chat yang sama sedang difokus, setiap kali layar
+// berubah ukuran daftar pesan digulir lagi ke pesan terbaru.
+export function useGulirSaatKeyboard(penanda: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const ubah = () => {
+      const el = penanda.current;
+      const aktif = document.activeElement as HTMLElement | null;
+      if (!el || !aktif || aktif.tagName !== "INPUT") return;
+      const kartu = el.closest('[data-slot="card"]');
+      if (kartu && kartu.contains(aktif)) gulirKePesanTerakhir(el, false);
+    };
+    window.addEventListener("resize", ubah);
+    window.visualViewport?.addEventListener("resize", ubah);
+    return () => {
+      window.removeEventListener("resize", ubah);
+      window.visualViewport?.removeEventListener("resize", ubah);
+    };
+  }, [penanda]);
 }

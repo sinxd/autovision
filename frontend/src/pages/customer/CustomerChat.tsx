@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 import * as chatService from "@/lib/chatService";
-import { useChatRealtime, gulirKePesanTerakhir } from "@/lib/realtime";
+import { useChatRealtime, gulirKePesanTerakhir, useGulirSaatKeyboard } from "@/lib/realtime";
 import { ProfilPenggunaDialog } from "@/components/shared/ProfilPenggunaDialog";
 import api, { getFileUrl } from "@/lib/api";
 
@@ -25,8 +25,11 @@ export default function CustomerChat() {
   const [selectedContact, setSelectedContact] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [inputText, setInputText] = useState("");
+  // Kolom pesan sedang difokus (keyboard HP terbuka): kartu chat dibuat lebih tinggi.
+  const [mengetik, setMengetik] = useState(false);
   const [loading, setLoading] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
+  useGulirSaatKeyboard(scrollRef); // keyboard HP terbuka -> tetap tampilkan pesan terbaru
   const [profilId, setProfilId] = useState<number | null>(null); // klik nama di kepala chat -> profil
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -163,12 +166,19 @@ export default function CustomerChat() {
   };
   return (
     <CustomerLayout>
+      {/* Di HP judul halaman disembunyikan agar ruang chat (dan keyboard) lebih lega */}
+      <div className="hidden md:block">
       <PageHeader 
         title="Chat Inspektor" 
         subtitle="Komunikasikan kebutuhan inspeksi Anda langsung dengan teknisi di lapangan."
       />
+      </div>
 
-      <Card className="h-[calc(100vh-14rem)] border-none shadow-xl shadow-slate-200/50 py-0 gap-0 overflow-hidden flex flex-col md:flex-row rounded-2xl">
+      {/* Tinggi di HP = layar terlihat (dvh) dikurangi header, menu bawah & jarak tepi;
+          saat mengetik menu bawah disembunyikan (CustomerLayout) sehingga kartu ikut memanjang. */}
+      <Card className={cn(
+        mengetik ? "h-[calc(100dvh-6rem)]" : "h-[calc(100dvh-10rem)]",
+        "min-h-[18rem] md:h-[calc(100vh-14rem)] border-none shadow-xl shadow-slate-200/50 py-0 gap-0 overflow-hidden flex flex-col md:flex-row rounded-2xl")}>
         {/* Sidebar */}
         <div className={cn(
             "w-full md:w-80 border-r flex-col h-full min-h-0 bg-white",
@@ -324,10 +334,14 @@ export default function CustomerChat() {
                                 value={inputText}
                                 onChange={(e) => setInputText(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                                onFocus={() => setMengetik(true)}
+                                onBlur={() => setMengetik(false)}
                             />
                             <Button 
                                 className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 h-10 w-10 p-0 rounded-xl shrink-0 shadow-lg shadow-blue-200" 
                                 onClick={handleSend}
+                                // tetap fokus di kolom pesan agar keyboard HP tidak tertutup setelah mengirim
+                                onMouseDown={(e) => e.preventDefault()}
                                 disabled={!inputText.trim()}
                             >
                                 <Send size={18} />

@@ -11,7 +11,7 @@ import { useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import * as chatService from "@/lib/chatService";
-import { useChatRealtime, gulirKePesanTerakhir } from "@/lib/realtime";
+import { useChatRealtime, gulirKePesanTerakhir, useGulirSaatKeyboard } from "@/lib/realtime";
 import { ProfilPenggunaDialog } from "@/components/shared/ProfilPenggunaDialog";
 import api, { getFileUrl } from "@/lib/api";
 
@@ -27,6 +27,7 @@ export default function InspectorChat() {
   const [inputText, setInputText] = useState("");
   const [loading, setLoading] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
+  useGulirSaatKeyboard(scrollRef); // keyboard HP terbuka -> tetap tampilkan pesan terbaru
   const [profilId, setProfilId] = useState<number | null>(null); // klik nama di kepala chat -> profil
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -166,12 +167,16 @@ export default function InspectorChat() {
 
   return (
     <InspectorLayout>
+      {/* Di HP judul halaman disembunyikan agar ruang chat (dan keyboard) lebih lega */}
+      <div className="hidden md:block">
       <PageHeader 
         title="Chat Konsumen" 
         subtitle="Berikan update langsung kepada konsumen terkait kondisi kendaraannya."
       />
+      </div>
 
-      <Card className="h-[calc(100vh-14rem)] border-none shadow-xl shadow-slate-200/50 py-0 gap-0 overflow-hidden flex flex-col md:flex-row rounded-3xl bg-white">
+      {/* Tinggi di HP = layar terlihat (dvh) dikurangi header & jarak bawah */}
+      <Card className="h-[calc(100dvh-5rem)] min-h-[18rem] md:h-[calc(100vh-14rem)] border-none shadow-xl shadow-slate-200/50 py-0 gap-0 overflow-hidden flex flex-col md:flex-row rounded-3xl bg-white">
         {/* Sidebar */}
         <div className={cn(
             "w-full md:w-80 border-r flex-col h-full min-h-0",
@@ -328,6 +333,8 @@ export default function InspectorChat() {
                             <Button 
                                 className="bg-blue-600 hover:bg-blue-700 h-11 w-11 rounded-xl shadow-xl shadow-blue-100 shrink-0" 
                                 onClick={handleSend}
+                                // tetap fokus di kolom pesan agar keyboard HP tidak tertutup setelah mengirim
+                                onMouseDown={(e) => e.preventDefault()}
                                 disabled={!inputText.trim()}
                             >
                                 <Send size={20} />

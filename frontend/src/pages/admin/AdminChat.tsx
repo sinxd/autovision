@@ -10,7 +10,7 @@ import { useState, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import api, { getFileUrl } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
-import { useChatRealtime, gulirKePesanTerakhir } from "@/lib/realtime";
+import { useChatRealtime, gulirKePesanTerakhir, useGulirSaatKeyboard } from "@/lib/realtime";
 import { ProfilPenggunaDialog } from "@/components/shared/ProfilPenggunaDialog";
 import { toast } from "sonner";
 import { 
@@ -35,6 +35,7 @@ export default function AdminChat() {
   const [userSearchTerm, setUserSearchTerm] = useState("");
   
   const scrollRef = useRef<HTMLDivElement>(null);
+  useGulirSaatKeyboard(scrollRef); // keyboard HP terbuka -> tetap tampilkan pesan terbaru
   const [profilId, setProfilId] = useState<number | null>(null); // klik nama di kepala chat -> profil
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -173,12 +174,16 @@ export default function AdminChat() {
 
   return (
     <AdminLayout>
+      {/* Di HP judul halaman disembunyikan agar ruang chat (dan keyboard) lebih lega */}
+      <div className="hidden md:block">
       <PageHeader 
         title="Pusat Pesan" 
         subtitle="Chat langsung dengan customer dan inspektor untuk koordinasi layanan."
       />
+      </div>
 
-      <Card className="h-[calc(100vh-12rem)] py-0 gap-0 border-none shadow-sm overflow-hidden flex flex-col md:flex-row">
+      {/* Tinggi di HP = layar terlihat (dvh) dikurangi header & jarak tepi */}
+      <Card className="h-[calc(100dvh-6rem)] min-h-[18rem] md:h-[calc(100vh-12rem)] py-0 gap-0 border-none shadow-sm overflow-hidden flex flex-col md:flex-row">
         {/* Sidebar Chat List */}
         <div className={cn(
             "w-full md:w-80 border-r flex-col h-full min-h-0 bg-white",
@@ -333,7 +338,8 @@ export default function AdminChat() {
                             value={newMessage}
                             onChange={(e) => setNewMessage(e.target.value)}
                         />
-                        <Button type="submit" size="icon" className="bg-blue-600 shrink-0">
+                        {/* onMouseDown: tetap fokus di kolom pesan agar keyboard HP tidak tertutup setelah mengirim */}
+                        <Button type="submit" size="icon" className="bg-blue-600 shrink-0" onMouseDown={(e) => e.preventDefault()}>
                             <Send size={18} />
                         </Button>
                     </form>
