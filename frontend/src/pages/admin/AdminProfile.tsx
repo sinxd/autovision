@@ -15,6 +15,7 @@ import api from "@/lib/api";
 import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
 import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
 import SyaratPassword from "@/components/shared/SyaratPassword";
+import { PotongFotoDialog } from "@/components/shared/PotongFotoDialog";
 
 export default function AdminProfile() {
   const { user, updateUser } = useAuth();
@@ -37,6 +38,8 @@ export default function AdminProfile() {
   const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
   const [isSubmittingPass, setIsSubmittingPass] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  // Foto yang baru dipilih, menunggu dipotong (lihat PotongFotoDialog)
+  const [fotoBaru, setFotoBaru] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [profileData, setProfileData] = useState({
@@ -61,15 +64,19 @@ export default function AdminProfile() {
     }
   }, [user]);
 
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ""; // agar foto yang sama bisa dipilih lagi
     if (!file) return;
 
     // Validate file type
     if (!file.type.startsWith('image/')) {
         return toast.error("File harus berupa gambar.");
     }
+    setFotoBaru(file);
+  };
 
+  const unggahAvatar = async (file: File) => {
     setIsUploading(true);
     const formData = new FormData();
     formData.append('avatar', file);
@@ -276,6 +283,8 @@ export default function AdminProfile() {
                 </CardContent>
             </Card>
       </div>
+      <PotongFotoDialog file={fotoBaru} onBatal={() => setFotoBaru(null)}
+        onSelesai={(f) => { setFotoBaru(null); unggahAvatar(f); }} />
     </AdminLayout>
   );
 }

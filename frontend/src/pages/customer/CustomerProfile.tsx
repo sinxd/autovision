@@ -13,6 +13,7 @@ import api from "@/lib/api";
 import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
 import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
 import SyaratPassword from "@/components/shared/SyaratPassword";
+import { PotongFotoDialog } from "@/components/shared/PotongFotoDialog";
 
 export default function CustomerProfile() {
   const { user, updateUser } = useAuth();
@@ -33,15 +34,20 @@ export default function CustomerProfile() {
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  // Foto yang baru dipilih, menunggu dipotong (lihat PotongFotoDialog)
+  const [fotoBaru, setFotoBaru] = useState<File | null>(null);
 
   const handleAvatarClick = () => {
     fileInputRef.current?.click();
   };
 
-  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = ""; // agar foto yang sama bisa dipilih lagi
+    if (file) setFotoBaru(file);
+  };
 
+  const unggahAvatar = async (file: File) => {
     const formData = new FormData();
     formData.append("avatar", file);
 
@@ -239,6 +245,8 @@ export default function CustomerProfile() {
                 </CardContent>
             </Card>
       </div>
+      <PotongFotoDialog file={fotoBaru} onBatal={() => setFotoBaru(null)}
+        onSelesai={(f) => { setFotoBaru(null); unggahAvatar(f); }} />
     </CustomerLayout>
   );
 }

@@ -11,10 +11,13 @@ import { Camera, Save, KeyRound, Loader2, BadgeCheck } from "lucide-react";
 import { toast } from "sonner";
 import api, { getFileUrl } from "@/lib/api";
 import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
+import { PotongFotoDialog } from "@/components/shared/PotongFotoDialog";
 
 export default function InspectorProfile() {
   const { user, updateUser } = useAuth();
   const [loading, setLoading] = useState(false);
+  // Foto yang baru dipilih, menunggu dipotong (lihat PotongFotoDialog)
+  const [fotoBaru, setFotoBaru] = useState<File | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -31,10 +34,13 @@ export default function InspectorProfile() {
     }
   }, [user]);
 
-  const handleUploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUploadAvatar = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = ""; // agar foto yang sama bisa dipilih lagi
+    if (file) setFotoBaru(file);
+  };
 
+  const unggahAvatar = async (file: File) => {
     const uploadData = new FormData();
     uploadData.append('avatar', file);
 
@@ -179,6 +185,8 @@ export default function InspectorProfile() {
           </CardContent>
         </Card>
       </div>
+      <PotongFotoDialog file={fotoBaru} onBatal={() => setFotoBaru(null)}
+        onSelesai={(f) => { setFotoBaru(null); unggahAvatar(f); }} />
     </InspectorLayout>
   );
 }
