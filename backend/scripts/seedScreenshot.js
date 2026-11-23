@@ -394,13 +394,13 @@ async function isiData(db, m, simpanManifest) {
     const lunas = o.bayar === 'paid';
     const reminder = o.reminder === false ? 0 : 1; // 1 = jangan kirim email pengingat untuk data contoh
     const [r] = await db.query(
-      `INSERT INTO bookings (booking_number, vehicle_type, customer_id, inspector_id, city_id, address, car_brand_id, car_model_id,
-         car_variant_id, car_year, car_color, plate_number, scheduled_date, scheduled_time, status, notes, created_at,
+      `INSERT INTO bookings (booking_number, vehicle_type, customer_id, inspector_id, city_id, address,
+         plate_number, scheduled_date, scheduled_time, status, notes, created_at,
          payment_status, inspection_price, latitude, longitude, reminder_h1_sent, reminder_soon_sent, contact_phone,
          inspector_accepted, midtrans_order_id, category_id, payment_type, midtrans_transaction_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [nomor, k.tipe, o.cust.id, o.insp ? o.insp.id : null, kota.id, lokasi, merek?.id || null, model?.id || null,
-        varian?.id || null, k.tahun, k.warna, plat, tgl(o.jadwal), fmt(o.jadwal).slice(11, 16) + ':00', o.status,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [nomor, k.tipe, o.cust.id, o.insp ? o.insp.id : null, kota.id, lokasi,
+        plat, tgl(o.jadwal), fmt(o.jadwal).slice(11, 16) + ':00', o.status,
         pick(CATATAN_BOOKING), fmt(o.dibuat), o.bayar, kat.price, lat + (rnd() - 0.5) / 200, lng + (rnd() - 0.5) / 200,
         reminder, reminder, `08${angka(10)}`, o.terima ? 1 : 0,
         lunas ? `${nomor}-${o.dibuat.getTime().toString(36)}` : null, kat.id,
@@ -467,19 +467,19 @@ async function isiData(db, m, simpanManifest) {
       const selesai = tambahJam(o.jadwal, 2 + rnd());
       await db.query(
         `INSERT INTO inspections (inspection_number, vehicle_type, booking_id, inspector_id, status, plate_number, brand, model, transmission,
-           body_type, year, engine_size, chassis_number, engine_number, exterior_color, interior_color, interior_material, fuel, odometer,
+           year, engine_size, chassis_number, engine_number, exterior_color, interior_color, interior_material, fuel, odometer,
            tax_valid_until, ownership, ownership_number, last_service_km, last_service_date, interior_score, exterior_score, engine_score,
            overall_score, notes, recommendations, estimated_price, images, exterior_checklist, interior_checklist, engine_checklist,
-           body_diagram, inspection_date, completed_at, created_at, repair_items, vin, vin_manufacturer, samsat_status,
+           body_diagram, completed_at, created_at, repair_items, vin, vin_manufacturer, samsat_status,
            recommended_workshops, vehicle_config, kakikaki_checklist, kakikaki_score, car_brand_id, car_model_id, car_variant_id,
            odometer_unit, variant)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [`INS-${selesai.getTime()}${angka(3)}`, k.tipe, bookingId, o.insp.id, o.status, plat, k.merek, k.model, cfg.transmission,
-          isMotor ? null : cfg.bodytype, k.tahun, k.cc, vin, `${k.kode.slice(0, 3)}${pick(HURUF)}-${angka(6)}`, k.warna,
+          k.tahun, k.cc, vin, `${k.kode.slice(0, 3)}${pick(HURUF)}-${angka(6)}`, k.warna,
           isMotor ? null : pick(['Hitam', 'Abu-abu', 'Krem']), isMotor ? null : pick(['Fabric', 'Kulit Sintetis']), cfg.fuel || 'bensin', odo,
           tgl(hari(antara(30, 330))), 'pribadi', antara(1, 2), odo - antara(500, 4000), tgl(hari(-antara(30, 150))),
           g.int, g.ext, g.eng, overall, catatan, saran, harga, '{}', JSON.stringify(cl.exterior), JSON.stringify(cl.interior),
-          JSON.stringify(cl.engine), JSON.stringify(titik), tgl(o.jadwal), fmt(selesai), fmt(o.jadwal), JSON.stringify(perbaikan),
+          JSON.stringify(cl.engine), JSON.stringify(titik), fmt(selesai), fmt(o.jadwal), JSON.stringify(perbaikan),
           vin, decodeWMI(vin), 'valid', JSON.stringify(rekomendasiBengkel), JSON.stringify(cfg), JSON.stringify(cl.kakikaki), g.kaki,
           merek?.id || null, model?.id || null, varian?.id || null, 'km', k.varian]);
       ringkas.inspeksi++;

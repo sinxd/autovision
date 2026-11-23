@@ -221,8 +221,8 @@ const updateBookingAdmin = async (req, res) => {
                 COALESCE(CONCAT(cb.name, ' ', cm.name), vcat.name, 'kendaraan Anda') AS vehicle_label
          FROM bookings b
          LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
-         LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
-         LEFT JOIN car_models cm ON b.car_model_id = cm.id
+         LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
+         LEFT JOIN car_models cm ON cm.id = (SELECT x.car_model_id FROM inspections x WHERE x.booking_id = b.id)
          WHERE b.id = ?`,
         [booking_id]
       );
@@ -250,7 +250,7 @@ const updateBookingAdmin = async (req, res) => {
           `SELECT b.*, COALESCE(b.inspection_price, vcat.price, cb.inspection_price, 0) AS inspection_price
            FROM bookings b
            LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
-           LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
+           LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
            WHERE b.id = ?`,
           [booking_id]
         );
@@ -686,7 +686,7 @@ const getStats = async (req, res) => {
              SUM(COALESCE(b.inspection_price, vcat.price, cb.inspection_price, 0)) AS total
       FROM bookings b
       LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
-      LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
+      LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
       WHERE b.payment_status = 'paid'
         AND b.created_at >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
       GROUP BY YEAR(b.created_at), MONTH(b.created_at), name
@@ -700,7 +700,7 @@ const getStats = async (req, res) => {
       SELECT COALESCE(SUM(COALESCE(b.inspection_price, vcat.price, cb.inspection_price, 0)), 0) AS total
       FROM bookings b
       LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
-      LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
+      LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
       WHERE b.payment_status = 'paid'
     `);
 
@@ -785,8 +785,8 @@ const getInspectorSchedule = async (req, res) => {
               COALESCE(vcat.name, CONCAT(cb.name,' ',cm.name), 'Kendaraan') AS label
        FROM bookings b
        LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
-       LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
-       LEFT JOIN car_models cm ON b.car_model_id = cm.id
+       LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
+       LEFT JOIN car_models cm ON cm.id = (SELECT x.car_model_id FROM inspections x WHERE x.booking_id = b.id)
        WHERE b.inspector_id = ? AND b.status NOT IN ('cancelled','completed')
          AND b.scheduled_date >= CURDATE()
        ORDER BY b.scheduled_date ASC`,
@@ -849,8 +849,8 @@ const getUserProfileAdmin = async (req, res) => {
         `SELECT b.booking_number, b.status, b.payment_status, b.scheduled_date, b.vehicle_type,
                 cb.name AS brand_name, cm.name AS model_name
          FROM bookings b
-         LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
-         LEFT JOIN car_models cm ON b.car_model_id = cm.id
+         LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
+         LEFT JOIN car_models cm ON cm.id = (SELECT x.car_model_id FROM inspections x WHERE x.booking_id = b.id)
          WHERE b.customer_id = ?
          ORDER BY b.created_at DESC LIMIT 3`,
         [userId]

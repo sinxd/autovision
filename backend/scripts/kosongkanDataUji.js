@@ -3,7 +3,7 @@
 // DIHAPUS : semua booking, inspeksi, pembayaran & refund, saldo & pencairan, ulasan,
 //           chat, notifikasi, log aktivitas, pesan masuk, token reset password,
 //           serta SEMUA akun customer dan inspektor.
-// TETAP   : akun admin; data master (merek/model/varian/tahun/warna kendaraan, paket &
+// TETAP   : akun admin; data master (merek/model/varian kendaraan, paket &
 //           harga, kota, bengkel); pengaturan (gambar diagram bodi, fee, mode sandbox).
 // UPLOADS : file di folder uploads yang tidak lagi dipakai data mana pun ikut dihapus
 //           (gambar diagram bodi dan foto profil admin tetap).
@@ -27,7 +27,7 @@ const TABEL_TRANSAKSI = [
 ];
 // Tidak disentuh.
 const TABEL_MASTER = [
-  'app_settings', 'car_brands', 'car_models', 'car_variants', 'car_years', 'car_colors',
+  'app_settings', 'car_brands', 'car_models', 'car_variants',
   'vehicle_categories', 'cities', 'workshops',
 ];
 

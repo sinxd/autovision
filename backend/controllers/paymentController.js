@@ -186,7 +186,7 @@ const getPaymentSnapToken = async (req, res) => {
        FROM bookings b
        JOIN users u ON b.customer_id = u.id
        LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
-       LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
+       LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
        WHERE b.id = ?`,
       [bookingId]
     );
@@ -366,7 +366,7 @@ const simulatePayment = async (req, res) => {
               COALESCE(b.inspection_price, vcat.price, cb.inspection_price) AS inspection_price
        FROM bookings b
        LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
-       LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
+       LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
        WHERE b.id = ?`,
       [req.params.id]
     );

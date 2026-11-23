@@ -599,7 +599,7 @@ export default function CustomerInspectionReport({ peran = 'customer' }: { peran
                                         ['Merek', inspection.brand || booking?.brand_name],
                                         ['Model', inspection.model || booking?.model_name],
                                         ['Tipe/Varian', inspection.variant],
-                                        ['Tahun', inspection.year || booking?.car_year],
+                                        ['Tahun', inspection.year],
                                         ['Warna Eksterior', capWords(inspection.exterior_color)],
                                         ['Warna Interior', capWords(inspection.interior_color)],
                                         ['Bahan Interior', capWords(inspection.interior_material)],

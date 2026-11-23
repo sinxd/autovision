@@ -115,7 +115,7 @@ function drawVehicle(doc, ins, bk, y) {
   const pairs = [
     ['Merek & Model', `${sv(ins.brand || bk.brand_name)} ${sv(ins.model || bk.model_name)}`.trim()],
     ['Tipe / Varian', sv(ins.variant)],
-    ['Tahun Produksi', sv(ins.year || bk.car_year)],
+    ['Tahun Produksi', sv(ins.year)],
     ['Plat Nomor', ins.plate_number ? String(ins.plate_number).toUpperCase() : ''],
     ['Warna Eksterior', cap(ins.exterior_color)],
     ['Warna Interior', cap(ins.interior_color)],

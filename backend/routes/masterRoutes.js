@@ -2,10 +2,9 @@ const express = require('express');
 const router = express.Router();
 const { 
   getCities, createCity, updateCity, toggleCityStatus, deleteCity, getBrands, getModelsByBrand, getCategories, updateCategory, 
-  getVariantsByModel, getYearsByVariant, getColorsByBrand,
+  getVariantsByModel,
   createBrand, updateBrand, deleteBrand, createModel, updateModel, deleteModel,
-  createVariant, updateVariant, deleteVariant, createYear, updateYear, deleteYear,
-  createColor, updateColor, deleteColor,
+  createVariant, updateVariant, deleteVariant,
   getWorkshops, getAllWorkshops, createWorkshop, updateWorkshop, toggleWorkshopStatus, deleteWorkshop,
   getSettings, updateSetting
 , getModelsDirectory , getCityInspectors, getWilayah } = require('../controllers/masterController');
@@ -37,16 +36,6 @@ router.get('/models/:modelId/variants', getVariantsByModel);
 router.post('/variants', protect, authorize('admin'), createVariant);
 router.put('/variants/:id', protect, authorize('admin'), updateVariant);
 router.delete('/variants/:id', protect, authorize('admin'), deleteVariant);
-
-router.get('/variants/:variantId/years', getYearsByVariant);
-router.post('/years', protect, authorize('admin'), createYear);
-router.put('/years/:id', protect, authorize('admin'), updateYear);
-router.delete('/years/:id', protect, authorize('admin'), deleteYear);
-
-router.get('/brands/:brandId/colors', getColorsByBrand);
-router.post('/colors', protect, authorize('admin'), createColor);
-router.put('/colors/:id', protect, authorize('admin'), updateColor);
-router.delete('/colors/:id', protect, authorize('admin'), deleteColor);
 
 // Workshops (Bengkel)
 router.get('/workshops', getWorkshops);                                       // publik (untuk customer)

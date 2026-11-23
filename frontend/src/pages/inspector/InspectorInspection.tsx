@@ -1589,7 +1589,7 @@ export default function InspectorInspection() {
                                 </div>
                                 {[
                                     { label: "Tahun",         key: "year",           placeholder: "mis. 2019",    type: "number", cls: "font-bold" },
-                                    { label: "Warna",         key: "exterior_color", placeholder: "mis. Hitam Metalik", type: "text",  cls: "font-bold" },
+                                    { label: "Warna (sesuai STNK)", key: "exterior_color", placeholder: "mis. Hitam Metalik", type: "text",  cls: "font-bold" },
                                     { label: "Plat Nomor",   key: "plate_number",   placeholder: "mis. L 1234 AB", type: "text",   cls: "uppercase font-bold" },
                                     { label: "Nomor Mesin",   key: "engine_number",  placeholder: "mis. NR123...", type: "text",   cls: "font-mono uppercase" },
                                     { label: "Pajak Berlaku", key: "tax_valid_until", placeholder: "",           type: "date",   cls: "font-bold" },

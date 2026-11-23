@@ -170,30 +170,6 @@ const getVariantsByModel = async (req, res) => {
   }
 };
 
-const getYearsByVariant = async (req, res) => {
-  try {
-    const [years] = await db.execute(
-      'SELECT * FROM car_years WHERE variant_id = ? ORDER BY year DESC',
-      [req.params.variantId]
-    );
-    res.json(years);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-const getColorsByBrand = async (req, res) => {
-  try {
-    const [colors] = await db.execute(
-      'SELECT * FROM car_colors WHERE brand_id = ? ORDER BY color_name ASC',
-      [req.params.brandId]
-    );
-    res.json(colors);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
 // --- CRUD for Brands ---
 const createBrand = async (req, res) => {
   const { name, inspection_price, vehicle_type } = req.body;
@@ -282,12 +258,9 @@ const deleteModel = async (req, res) => {
 
 // --- CRUD for Variants ---
 const createVariant = async (req, res) => {
-  const { model_id, name, base_price } = req.body;
+  const { model_id, name } = req.body;
   try {
-    await db.execute(
-      'INSERT INTO car_variants (model_id, name, base_price) VALUES (?, ?, ?)',
-      [model_id, name, base_price ? Number(base_price) : null]
-    );
+    await db.execute('INSERT INTO car_variants (model_id, name) VALUES (?, ?)', [model_id, name]);
     res.status(201).json({ message: 'Variant created' });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -295,16 +268,9 @@ const createVariant = async (req, res) => {
 };
 
 const updateVariant = async (req, res) => {
-  const { name, base_price } = req.body;
+  const { name } = req.body;
   try {
-    if (base_price !== undefined) {
-      await db.execute(
-        'UPDATE car_variants SET name = ?, base_price = ? WHERE id = ?',
-        [name, base_price ? Number(base_price) : null, req.params.id]
-      );
-    } else {
-      await db.execute('UPDATE car_variants SET name = ? WHERE id = ?', [name, req.params.id]);
-    }
+    await db.execute('UPDATE car_variants SET name = ? WHERE id = ?', [name, req.params.id]);
     res.json({ message: 'Variant updated' });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -315,66 +281,6 @@ const deleteVariant = async (req, res) => {
   try {
     await db.execute('DELETE FROM car_variants WHERE id = ?', [req.params.id]);
     res.json({ message: 'Variant deleted' });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-// --- CRUD for Years ---
-const createYear = async (req, res) => {
-  const { variant_id, year } = req.body;
-  try {
-    await db.execute('INSERT INTO car_years (variant_id, year) VALUES (?, ?)', [variant_id, year]);
-    res.status(201).json({ message: 'Year created' });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-const updateYear = async (req, res) => {
-  const { year } = req.body;
-  try {
-    await db.execute('UPDATE car_years SET year = ? WHERE id = ?', [year, req.params.id]);
-    res.json({ message: 'Year updated' });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-const deleteYear = async (req, res) => {
-  try {
-    await db.execute('DELETE FROM car_years WHERE id = ?', [req.params.id]);
-    res.json({ message: 'Year deleted' });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-// --- CRUD for Colors ---
-const createColor = async (req, res) => {
-  const { brand_id, color_name } = req.body;
-  try {
-    await db.execute('INSERT INTO car_colors (brand_id, color_name) VALUES (?, ?)', [brand_id, color_name]);
-    res.status(201).json({ message: 'Color created' });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-const updateColor = async (req, res) => {
-  const { color_name } = req.body;
-  try {
-    await db.execute('UPDATE car_colors SET color_name = ? WHERE id = ?', [color_name, req.params.id]);
-    res.json({ message: 'Color updated' });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-const deleteColor = async (req, res) => {
-  try {
-    await db.execute('DELETE FROM car_colors WHERE id = ?', [req.params.id]);
-    res.json({ message: 'Color deleted' });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -566,8 +472,6 @@ module.exports = {
   getCategories,
   updateCategory,
   getVariantsByModel,
-  getYearsByVariant,
-  getColorsByBrand,
   createBrand,
   updateBrand,
   deleteBrand,
@@ -577,12 +481,6 @@ module.exports = {
   createVariant,
   updateVariant,
   deleteVariant,
-  createYear,
-  updateYear,
-  deleteYear,
-  createColor,
-  updateColor,
-  deleteColor,
   getWorkshops,
   getAllWorkshops,
   createWorkshop,

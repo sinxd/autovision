@@ -168,7 +168,7 @@ export default function InspectorBookings() {
                 </div>
                 <div>
                   <h3 className="text-xl font-black text-slate-900 group-hover:text-blue-600 transition-colors uppercase leading-tight">{b.brand_name || b.category_name || 'Kendaraan'}</h3>
-                  <p className="text-sm font-bold text-slate-500">{b.model_name || 'Detail oleh inspektor'}{b.car_year ? ` (${b.car_year})` : ''}</p>
+                  <p className="text-sm font-bold text-slate-500">{b.model_name || 'Detail oleh inspektor'}{b.report_year ? ` (${b.report_year})` : ''}</p>
                 </div>
               </div>
 

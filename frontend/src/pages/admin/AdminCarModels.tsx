@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Plus, Edit2, Trash2, ChevronDown, ChevronUp, Loader2, Settings2, Calendar, ArrowLeft, Search } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Badge } from "@/components/ui/badge";
 import { 
     Table, 
     TableBody, 
@@ -43,9 +42,7 @@ export default function AdminCarModels() {
   
   const [expandedModel, setExpandedModel] = useState<string | null>(null);
   const [variants, setVariants] = useState<any[]>([]);
-  
-  const [expandedVariant, setExpandedVariant] = useState<string | null>(null);
-  const [years, setYears] = useState<any[]>([]);
+
   const [categories, setCategories] = useState<any[]>([]);
   const [modelSearch, setModelSearch] = useState('');
 
@@ -56,7 +53,6 @@ export default function AdminCarModels() {
   // Modals
   const [modelModal, setModelModal] = useState({ open: false, data: null as any });
   const [variantModal, setVariantModal] = useState({ open: false, modelId: '', data: null as any });
-  const [yearModal, setYearModal] = useState({ open: false, variantId: '', data: null as any });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fetchData = async () => {
@@ -98,20 +94,9 @@ export default function AdminCarModels() {
     } catch (error) { toast.error("Gagal memuat varian."); }
   };
 
-  const fetchYears = async (variantId: string) => {
-    try {
-        const res = await api.get(`/master/variants/${variantId}/years`);
-        setYears(res.data);
-    } catch (error) { toast.error("Gagal memuat tahun."); }
-  };
-
   useEffect(() => {
     if (expandedModel) fetchVariants(expandedModel);
   }, [expandedModel]);
-
-  useEffect(() => {
-    if (expandedVariant) fetchYears(expandedVariant);
-  }, [expandedVariant]);
 
   const handleModelSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -145,20 +130,6 @@ export default function AdminCarModels() {
     finally { setIsSubmitting(false); }
   };
 
-  const handleYearSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    const formData = new FormData(e.target as HTMLFormElement);
-    const year = formData.get('year');
-    try {
-        await api.post('/master/years', { year, variant_id: yearModal.variantId });
-        toast.success("Tahun berhasil ditambahkan.");
-        setYearModal({ ...yearModal, open: false });
-        fetchYears(yearModal.variantId);
-    } catch (error) { toast.error("Gagal menambahkan tahun."); }
-    finally { setIsSubmitting(false); }
-  };
-
   const deleteItem = async (type: string, id: string, parentId: string) => {
     const ok = await confirmDialog({ title: "Hapus Data", description: `Hapus ${type} ini? Tindakan ini tidak bisa dibatalkan.`, confirmText: "Hapus", destructive: true });
     if (!ok) return;
@@ -167,7 +138,6 @@ export default function AdminCarModels() {
         toast.success(`${type} berhasil dihapus.`);
         if (type === 'model') fetchData();
         if (type === 'variant') fetchVariants(parentId);
-        if (type === 'year') fetchYears(parentId);
     } catch (error) { toast.error("Gagal menghapus."); }
   };
 
@@ -177,7 +147,7 @@ export default function AdminCarModels() {
     <AdminLayout>
       <PageHeader 
         title="Manajemen Model & Varian" 
-        subtitle={`Mengelola data model, varian, dan tahun untuk merk: ${activeBrandName}`}
+        subtitle={`Mengelola data model dan varian untuk merk: ${activeBrandName}`}
         actions={
             <div className="flex gap-2">
                 <Link to="/admin/cars">
@@ -283,22 +253,10 @@ export default function AdminCarModels() {
                                                               <div className="flex justify-between items-center">
                                                                   <span className="font-bold text-slate-800">{v.name}</span>
                                                                   <div className="flex gap-1">
-                                                                      <Button variant="outline" size="xs" onClick={() => setExpandedVariant(expandedVariant === v.id.toString() ? null : v.id.toString())}>Tahun</Button>
                                                                       <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setVariantModal({ open: true, modelId: model.id.toString(), data: v })}><Edit2 size={12} /></Button>
                                                                       <Button variant="ghost" size="icon" className="h-6 w-6 text-red-400" onClick={() => deleteItem('variant', v.id, model.id.toString())}><Trash2 size={12} /></Button>
                                                                   </div>
                                                               </div>
-                                                              {expandedVariant === v.id.toString() && (
-                                                                  <div className="mt-3 pt-3 border-t flex flex-wrap gap-2 items-center">
-                                                                      {years.map(y => (
-                                                                          <Badge key={y.id} variant="secondary" className="bg-slate-100 text-slate-700 flex items-center gap-1 py-1 pr-1">
-                                                                              {y.year}
-                                                                              <button onClick={() => deleteItem('year', y.id, v.id.toString())} className="hover:bg-slate-200 rounded p-0.5"><Trash2 size={10} /></button>
-                                                                          </Badge>
-                                                                      ))}
-                                                                      <Button variant="outline" size="xs" className="h-6 px-2 dashed" onClick={() => setYearModal({ open: true, variantId: v.id.toString(), data: null })}>+</Button>
-                                                                  </div>
-                                                              )}
                                                           </div>
                                                       ))}
                                                   </div>
@@ -361,19 +319,6 @@ export default function AdminCarModels() {
                 <div className="space-y-2">
                     <Label>Nama Varian</Label>
                     <Input name="name" defaultValue={variantModal.data?.name} placeholder="Contoh: 1.5 G MT" required />
-                </div>
-                <DialogFooter><Button type="submit" disabled={isSubmitting}>Simpan</Button></DialogFooter>
-            </form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={yearModal.open} onOpenChange={o => setYearModal({ ...yearModal, open: o })}>
-        <DialogContent>
-            <DialogHeader><DialogTitle>Tambah Tahun Produksi</DialogTitle></DialogHeader>
-            <form onSubmit={handleYearSubmit} className="space-y-4 py-4">
-                <div className="space-y-2">
-                    <Label>Tahun</Label>
-                    <Input name="year" type="number" placeholder="2023" required />
                 </div>
                 <DialogFooter><Button type="submit" disabled={isSubmitting}>Simpan</Button></DialogFooter>
             </form>

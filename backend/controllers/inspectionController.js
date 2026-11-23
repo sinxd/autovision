@@ -1,6 +1,6 @@
 const db = require('../config/db');
 const { sendEmail, emailTemplate, linkWeb } = require('../utils/sendEmail');
-const { calculateMarketValue } = require('../utils/marketValue');
+// Estimasi harga jual diisi manual oleh inspektor (perhitungan otomatis dari harga dasar varian sudah dihapus).
 const { logActivity } = require('../utils/activityLog');
 const { creditInspectorEarning } = require('./walletController');
 const { isSandbox } = require('../utils/sandbox');
@@ -25,8 +25,8 @@ const startInspection = async (req, res) => {
     const [bookings] = await db.execute(
       `SELECT b.*, cb.name AS brand_name, cm.name AS model_name
        FROM bookings b
-       LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
-       LEFT JOIN car_models cm ON b.car_model_id = cm.id
+       LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
+       LEFT JOIN car_models cm ON cm.id = (SELECT x.car_model_id FROM inspections x WHERE x.booking_id = b.id)
        WHERE b.id = ?`,
       [bookingId]
     );
@@ -109,7 +109,7 @@ const startInspection = async (req, res) => {
           [
             nomor, bookingId, booking.inspector_id || inspectorId, 'in_progress',
             booking.plate_number || null, booking.brand_name || '', booking.model_name || '',
-            booking.car_year || null, booking.vehicle_type || 'mobil'
+            null, booking.vehicle_type || 'mobil'
           ]
         );
         inspection_number = nomor;
@@ -173,7 +173,7 @@ const updateInspection = async (req, res) => {
 
     // Dynamically build update query based on provided fields
     const allowedFields = [
-      'plate_number', 'brand', 'model', 'variant', 'car_brand_id', 'car_model_id', 'car_variant_id', 'transmission', 'body_type', 'year',
+      'plate_number', 'brand', 'model', 'variant', 'car_brand_id', 'car_model_id', 'car_variant_id', 'transmission', 'year',
       'engine_size', 'chassis_number', 'engine_number', 'exterior_color',
       'interior_color', 'interior_material', 'fuel', 'odometer', 'odometer_unit', 'tax_valid_until',
       'ownership', 'ownership_number', 'last_service_km', 'last_service_date',
@@ -202,7 +202,7 @@ const updateInspection = async (req, res) => {
           updateParams.push(JSON.stringify(data[key]));
         } else if (['odometer', 'year', 'last_service_km', 'estimated_price'].includes(key) && (data[key] === "" || data[key] === null)) {
           updateParams.push(null);
-        } else if (['tax_valid_until', 'last_service_date', 'inspection_date'].includes(key) && (data[key] === "" || data[key] === null)) {
+        } else if (['tax_valid_until', 'last_service_date'].includes(key) && (data[key] === "" || data[key] === null)) {
           updateParams.push(null);
         } else {
           updateParams.push(data[key]);
@@ -276,8 +276,8 @@ const completeInspection = async (req, res) => {
               vcat.name AS category_name
        FROM bookings b
        LEFT JOIN inspections i ON i.booking_id = b.id
-       LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
-       LEFT JOIN car_models cm ON b.car_model_id = cm.id
+       LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
+       LEFT JOIN car_models cm ON cm.id = (SELECT x.car_model_id FROM inspections x WHERE x.booking_id = b.id)
        LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
        WHERE b.id = ?`,
       [bookingId]
@@ -400,8 +400,8 @@ const downloadInspectionPDF = async (req, res) => {
               u.name  as inspector_name,
               cu.name as customer_name
        FROM bookings b
-       LEFT JOIN car_brands cb  ON b.car_brand_id  = cb.id
-       LEFT JOIN car_models cm  ON b.car_model_id   = cm.id
+       LEFT JOIN car_brands cb  ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
+       LEFT JOIN car_models cm  ON cm.id = (SELECT x.car_model_id FROM inspections x WHERE x.booking_id = b.id)
        LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
        LEFT JOIN users u   ON b.inspector_id   = u.id
        JOIN users cu        ON b.customer_id   = cu.id
@@ -499,8 +499,8 @@ const verifyInspection = async (req, res) => {
               vcat.name AS category_name
        FROM bookings b
        LEFT JOIN inspections i ON i.booking_id = b.id
-       LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
-       LEFT JOIN car_models cm ON b.car_model_id = cm.id
+       LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
+       LEFT JOIN car_models cm ON cm.id = (SELECT x.car_model_id FROM inspections x WHERE x.booking_id = b.id)
        LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
        WHERE b.id = ?`,
       [bookingId]
@@ -642,43 +642,6 @@ const rejectInspection = async (req, res) => {
   }
 };
 
-// @desc    Hitung estimasi nilai pasar otomatis
-// @route   GET /api/inspections/market-value?variant_id=&year=&score=
-// @access  Private (Inspector/Admin)
-const getMarketValue = async (req, res) => {
-  const { variant_id, year, score } = req.query;
-
-  try {
-    let basePrice = null;
-
-    if (variant_id) {
-      const [rows] = await db.execute('SELECT base_price FROM car_variants WHERE id = ?', [variant_id]);
-      if (rows.length > 0) basePrice = rows[0].base_price;
-    }
-
-    if (!basePrice) {
-      return res.status(404).json({
-        message: 'Harga dasar (base_price) untuk varian ini belum tersedia. Atur dulu di data master, atau isi estimasi manual.'
-      });
-    }
-
-    const result = calculateMarketValue({
-      basePrice,
-      year,
-      overallScore: score,
-    });
-
-    if (!result) {
-      return res.status(400).json({ message: 'Data tidak cukup untuk menghitung estimasi.' });
-    }
-
-    res.json(result);
-  } catch (error) {
-    console.error('getMarketValue error:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-};
-
 // ─── Fitur 3: Compare Cars ──────────────────────────────────────────────────
 // Membandingkan maksimal 3 hasil inspeksi milik customer (status completed).
 // Menggunakan data inspeksi nyata (tanpa dummy). Kelistrikan & Kaki-kaki
@@ -721,14 +684,14 @@ const compareInspections = async (req, res) => {
               i.interior_score, i.engine_score, i.estimated_price,
               i.exterior_checklist, i.interior_checklist, i.engine_checklist, i.kakikaki_checklist, i.kakikaki_score, i.vehicle_config,
               i.year, i.vin, i.vin_manufacturer, i.status,
-              b.customer_id, b.car_year,
+              b.customer_id,
               COALESCE(NULLIF(i.brand, ''), cb.name) AS brand_name,
               COALESCE(NULLIF(i.model, ''), cm.name) AS model_name,
               i.variant, vcat.name AS category_name
        FROM inspections i
        JOIN bookings b      ON i.booking_id = b.id
-       LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
-       LEFT JOIN car_models cm ON b.car_model_id = cm.id
+       LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
+       LEFT JOIN car_models cm ON cm.id = (SELECT x.car_model_id FROM inspections x WHERE x.booking_id = b.id)
        LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
        WHERE i.id IN (${placeholders})`,
       ids
@@ -776,7 +739,7 @@ const compareInspections = async (req, res) => {
         id: r.id,
         inspection_number: r.inspection_number,
         vehicle: `${r.brand_name || ''} ${r.model_name || ''} ${r.variant || ''}`.replace(/\s+/g, ' ').trim() || r.category_name || r.inspection_number,
-        year: r.year || r.car_year,
+        year: r.year,
         estimated_price: r.estimated_price,
         vin: r.vin,
         vin_manufacturer: r.vin_manufacturer,
@@ -875,5 +838,5 @@ module.exports = {
   startInspection, updateInspection, completeInspection,
   getInspectionByBookingId, downloadInspectionPDF,
   verifyInspection, rejectInspection,
-  getMarketValue, compareInspections, getVinHistory, getBatasWaktu
+  compareInspections, getVinHistory, getBatasWaktu
 };

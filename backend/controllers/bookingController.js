@@ -12,8 +12,8 @@ const { BATAS_BAYAR_MENIT, sqlBatasBayar, jamBatasBayarBaru } = require('../util
 // @access  Private (Customer)
 const createBooking = async (req, res) => {
   const {
-    city_id, address, category_id, car_brand_id, car_model_id, car_variant_id,
-    car_year, car_color, plate_number, scheduled_date,
+    city_id, address, category_id,
+    plate_number, scheduled_date,
     scheduled_time, notes, vehicle_type, latitude, longitude, contact_phone
   } = req.body;
 
@@ -142,11 +142,6 @@ const createBooking = async (req, res) => {
       Number(city_id),
       address ?? null,
       Number(category_id),
-      numOrNull(car_brand_id),
-      numOrNull(car_model_id),
-      numOrNull(car_variant_id),
-      numOrNull(car_year),
-      car_color ? String(car_color) : null,
       plate_number ? String(plate_number) : null,
       scheduled_date,
       normalizedTime,
@@ -165,11 +160,10 @@ const createBooking = async (req, res) => {
       params[0] = nomor;
       const [hasil] = await db.execute(
         `INSERT INTO bookings (
-          booking_number, customer_id, city_id, address, category_id, car_brand_id, 
-          car_model_id, car_variant_id, car_year, car_color, 
+          booking_number, customer_id, city_id, address, category_id,
           plate_number, scheduled_date, scheduled_time, notes, status, vehicle_type, inspection_price,
           latitude, longitude, contact_phone
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         params
       );
       booking_number = nomor;
@@ -253,7 +247,7 @@ const getBookings = async (req, res) => {
              -- Status & identitas kendaraan dari laporan inspeksi (dipakai halaman Bandingkan
              -- untuk hanya menampilkan booking yang laporannya benar-benar tersedia).
              ins.status AS inspection_status, ins.brand AS report_brand, ins.model AS report_model,
-             ins.variant AS report_variant, ins.year AS report_year,
+             ins.variant AS report_variant, ins.year AS report_year, ins.exterior_color AS report_color,
              -- Batas 24 jam pengisian laporan (utils/batasInspeksi.js): sisa detik
              -- (negatif = terlambat) dan penanda laporan dikirim melewati batas.
              TIMESTAMPDIFF(SECOND, NOW(), ins.deadline_at) AS sisa_detik_laporan, ins.submitted_late AS laporan_terlambat,
@@ -262,8 +256,8 @@ const getBookings = async (req, res) => {
       JOIN users u ON b.customer_id = u.id
       JOIN cities c ON b.city_id = c.id
       LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
-      LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
-      LEFT JOIN car_models cm ON b.car_model_id = cm.id
+      LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
+      LEFT JOIN car_models cm ON cm.id = (SELECT x.car_model_id FROM inspections x WHERE x.booking_id = b.id)
       LEFT JOIN users i ON b.inspector_id = i.id
       LEFT JOIN inspections ins ON ins.booking_id = b.id
     `;
@@ -297,6 +291,9 @@ const getBookingById = async (req, res) => {
               c.name as city_name, cb.name as brand_name, COALESCE(b.inspection_price, vcat.price, cb.inspection_price) AS inspection_price,
               cm.name as model_name, cv.name as variant_name, vcat.name as category_name,
               i.name as inspector_name,
+              -- Tahun & warna kendaraan diisi inspektor (sesuai STNK) di laporan inspeksi
+              (SELECT x.year FROM inspections x WHERE x.booking_id = b.id) AS report_year,
+              (SELECT x.exterior_color FROM inspections x WHERE x.booking_id = b.id) AS report_color,
               (SELECT TIMESTAMPDIFF(SECOND, NOW(), x.deadline_at) FROM inspections x WHERE x.booking_id = b.id) AS sisa_detik_laporan,
               (SELECT x.submitted_late FROM inspections x WHERE x.booking_id = b.id) AS laporan_terlambat,
               ${sqlBatasBayar('b')} AS payment_deadline
@@ -304,9 +301,9 @@ const getBookingById = async (req, res) => {
        JOIN users u ON b.customer_id = u.id
        JOIN cities c ON b.city_id = c.id
        LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
-       LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
-       LEFT JOIN car_models cm ON b.car_model_id = cm.id
-       LEFT JOIN car_variants cv ON b.car_variant_id = cv.id
+       LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
+       LEFT JOIN car_models cm ON cm.id = (SELECT x.car_model_id FROM inspections x WHERE x.booking_id = b.id)
+       LEFT JOIN car_variants cv ON cv.id = (SELECT x.car_variant_id FROM inspections x WHERE x.booking_id = b.id)
        LEFT JOIN users i ON b.inspector_id = i.id
        WHERE b.id = ?`,
       [req.params.id]
@@ -375,7 +372,7 @@ const cancelBooking = async (req, res) => {
       `SELECT b.*, COALESCE(b.inspection_price, vcat.price, cb.inspection_price, 0) AS inspection_price
        FROM bookings b
        LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
-       LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
+       LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
        WHERE b.id = ?`,
       [bookingId]
     );

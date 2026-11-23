@@ -53,7 +53,7 @@ async function getHargaInspeksi(bookingId) {
     `SELECT COALESCE(b.inspection_price, vcat.price, cb.inspection_price, 0) AS harga
      FROM bookings b
      LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
-     LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
+     LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
      WHERE b.id = ?`,
     [bookingId]
   );

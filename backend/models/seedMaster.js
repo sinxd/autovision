@@ -46,10 +46,7 @@ const seedMasterData = async () => {
         await db.execute('INSERT INTO car_variants (model_id, name) VALUES (?, ?)', [m2.insertId, '2.0 G']);
         await db.execute('INSERT INTO car_variants (model_id, name) VALUES (?, ?)', [m2.insertId, '2.4 V Diesel']);
       }
-      
-      await db.execute('INSERT INTO car_colors (brand_id, color_name) VALUES (?, ?)', [brandId, 'Hitam']);
-      await db.execute('INSERT INTO car_colors (brand_id, color_name) VALUES (?, ?)', [brandId, 'Putih']);
-      await db.execute('INSERT INTO car_colors (brand_id, color_name) VALUES (?, ?)', [brandId, 'Silver']);
+
     }
 
     console.log('Master data seeded successfully.');

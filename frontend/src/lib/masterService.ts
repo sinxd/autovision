@@ -20,15 +20,6 @@ export const getVariants = async (modelId: string) => {
   return response.data;
 };
 
-export const getYears = async (variantId: string) => {
-  const response = await api.get(`/master/variants/${variantId}/years`);
-  return response.data;
-};
-
-export const getColors = async (brandId: string) => {
-  const response = await api.get(`/master/brands/${brandId}/colors`);
-  return response.data;
-};
 
 export const getCategories = async (vehicleType?: string) => {
   const response = await api.get(`/master/categories${vehicleType ? `?vehicle_type=${vehicleType}` : ''}`);

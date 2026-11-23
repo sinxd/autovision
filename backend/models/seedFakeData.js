@@ -51,13 +51,12 @@ const seedFakeData = async () => {
       const booking_number = `BK-${Math.floor(Math.random() * 1000000)}`;
       const [result] = await db.execute(
         `INSERT INTO bookings (
-          booking_number, customer_id, city_id, car_brand_id, 
-          car_model_id, car_variant_id, car_year, car_color, 
+          booking_number, customer_id, city_id,
           plate_number, scheduled_date, scheduled_time, status, inspector_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          booking_number, b.customer, b.city, b.brand,
-          1, 1, 2020, 'Hitam', 'B 1234 ABC', '2024-05-20', '10:00:00', b.status, b.inspector || null
+          booking_number, b.customer, b.city,
+          'B 1234 ABC', '2024-05-20', '10:00:00', b.status, b.inspector || null
         ]
       );
       bookingIds.push({ id: result.insertId, status: b.status, inspector: b.inspector });

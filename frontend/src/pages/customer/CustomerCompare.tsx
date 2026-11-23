@@ -155,7 +155,7 @@ export default function CustomerCompare() {
                       ? `${b.report_brand} ${b.report_model || ''} ${b.report_variant || ''}`.replace(/\s+/g, ' ').trim()
                       : `${b.brand_name || b.category_name || 'Kendaraan'} ${b.model_name || ''}`.trim()}
                   </p>
-                  <p className="text-sm text-slate-500">{[b.report_year || b.car_year, b.car_color].filter(Boolean).join(' • ') || b.category_name || '-'}</p>
+                  <p className="text-sm text-slate-500">{[b.report_year, b.report_color].filter(Boolean).join(' • ') || b.category_name || '-'}</p>
                 </button>
               );
             })}

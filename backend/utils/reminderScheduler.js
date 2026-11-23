@@ -73,8 +73,8 @@ async function runReminderCheck() {
        LEFT JOIN cities c ON b.city_id = c.id
        LEFT JOIN users ins ON b.inspector_id = ins.id
        LEFT JOIN vehicle_categories vcat ON b.category_id = vcat.id
-       LEFT JOIN car_brands cb ON b.car_brand_id = cb.id
-       LEFT JOIN car_models cm ON b.car_model_id = cm.id
+       LEFT JOIN car_brands cb ON cb.id = (SELECT x.car_brand_id FROM inspections x WHERE x.booking_id = b.id)
+       LEFT JOIN car_models cm ON cm.id = (SELECT x.car_model_id FROM inspections x WHERE x.booking_id = b.id)
        JOIN users u ON b.customer_id = u.id
        WHERE b.status IN ('confirmed', 'pending')
          AND b.payment_status = 'paid'`

@@ -3,7 +3,7 @@ import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { DataTable } from "@/components/shared/DataTable";
 import { Button } from "@/components/ui/button";
-import { Plus, Edit2, Trash2, Loader2, Car, Bike, Settings2, Palette } from "lucide-react";
+import { Plus, Edit2, Trash2, Loader2, Car, Bike, Settings2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "@/lib/api";
@@ -146,11 +146,6 @@ export default function AdminCars() {
             <Link to={`/admin/car-models/${brand.id}`}>
                 <Button variant="outline" size="sm" className="h-8 border-blue-100 text-blue-600 hover:bg-blue-50">
                     <Settings2 size={14} className="mr-1" /> Model
-                </Button>
-            </Link>
-            <Link to={`/admin/car-colors/${brand.id}`}>
-                <Button variant="outline" size="sm" className="h-8 border-purple-100 text-purple-600 hover:bg-purple-50">
-                    <Palette size={14} className="mr-1" /> Warna
                 </Button>
             </Link>
             <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400" onClick={() => handleOpenModal(brand)}>

@@ -60,26 +60,6 @@ const initDatabase = async () => {
       )
     `);
 
-    // Car Years table
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS car_years (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        variant_id INT NOT NULL,
-        year INT NOT NULL,
-        FOREIGN KEY (variant_id) REFERENCES car_variants(id) ON DELETE CASCADE
-      )
-    `);
-
-    // Car Colors table
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS car_colors (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        brand_id INT NOT NULL,
-        color_name VARCHAR(50) NOT NULL,
-        FOREIGN KEY (brand_id) REFERENCES car_brands(id) ON DELETE CASCADE
-      )
-    `);
-
     // Bookings table
     await db.execute(`
       CREATE TABLE IF NOT EXISTS bookings (
@@ -90,11 +70,6 @@ const initDatabase = async () => {
         inspector_id INT,
         city_id INT NOT NULL,
         category_id INT,
-        car_brand_id INT,
-        car_model_id INT,
-        car_variant_id INT,
-        car_year INT,
-        car_color VARCHAR(50),
         plate_number VARCHAR(20),
         scheduled_date DATE NOT NULL,
         scheduled_time TIME NOT NULL,
@@ -122,7 +97,6 @@ const initDatabase = async () => {
         brand VARCHAR(100),
         model VARCHAR(100),
         transmission VARCHAR(50),
-        body_type VARCHAR(50),
         year INT,
         engine_size VARCHAR(50),
         chassis_number VARCHAR(100),
@@ -149,7 +123,6 @@ const initDatabase = async () => {
         interior_checklist JSON,
         engine_checklist JSON,
         body_diagram JSON,
-        inspection_date DATE,
         completed_at TIMESTAMP NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

@@ -103,11 +103,10 @@ async function ensureSchema() {
     await addColumn('bookings', 'inspector_accepted', 'inspector_accepted TINYINT(1) NOT NULL DEFAULT 0');
     // 13 — order id unik Midtrans (ini sumber error "Unknown column 'midtrans_order_id'")
     await addColumn('bookings', 'midtrans_order_id', 'midtrans_order_id VARCHAR(100) NULL');
-    // Revisi: booking berbasis PAKET/KATEGORI (proposal). category_id + kolom mobil jadi opsional.
+    // Revisi: booking berbasis PAKET/KATEGORI (proposal). Data kendaraan (merek, model, tahun, warna)
+    // diisi inspektor di tabel inspections; di bookings tinggal plat nomor yang opsional.
     await addColumn('bookings', 'category_id', 'category_id INT NULL');
-    for (const col of ['car_brand_id', 'car_model_id', 'car_variant_id', 'car_year', 'car_color', 'plate_number']) {
-      await makeNullable('bookings', col);
-    }
+    await makeNullable('bookings', 'plate_number');
 
     // 07 — rekomendasi bengkel
     await addColumn('inspections', 'recommended_workshops', 'recommended_workshops TEXT NULL');

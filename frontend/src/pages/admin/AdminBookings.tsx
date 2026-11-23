@@ -309,7 +309,7 @@ export default function AdminBookings() {
     .map(b => ({
       ...b,
       _cari: [b.booking_number, b.customer_name, b.customer_phone, b.contact_phone, b.plate_number,
-        namaKendaraan(b), b.report_variant, b.category_name, b.car_year, b.car_color].filter(Boolean).join(' '),
+        namaKendaraan(b), b.report_variant, b.category_name, b.report_year, b.report_color].filter(Boolean).join(' '),
     }))
     .sort((a, b) => {
       if (urut === 'jadwal_asc') return waktuJadwal(a).localeCompare(waktuJadwal(b));
@@ -625,7 +625,7 @@ export default function AdminBookings() {
               <Baris label="Merek / model">
                 {[b.brand_name, b.model_name, b.variant_name].filter(Boolean).join(' ') || 'Diisi inspektor saat pemeriksaan'}
               </Baris>
-              {(b.car_year || b.car_color) && <Baris label="Tahun / warna">{[b.car_year, b.car_color].filter(Boolean).join(' · ')}</Baris>}
+              {(b.report_year || b.report_color) && <Baris label="Tahun / warna">{[b.report_year, b.report_color].filter(Boolean).join(' · ')}</Baris>}
               <Baris label="Plat nomor"><span className="uppercase">{b.plate_number || '-'}</span></Baris>
             </Kartu>
 

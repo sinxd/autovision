@@ -4,7 +4,7 @@ const {
     startInspection, updateInspection, 
     completeInspection, getInspectionByBookingId,
     downloadInspectionPDF, verifyInspection, rejectInspection,
-    getMarketValue, compareInspections, getVinHistory, getBatasWaktu
+    compareInspections, getVinHistory, getBatasWaktu
 } = require('../controllers/inspectionController');
 const { protect, authorize } = require('../middleware/auth');
 const upload = require('../middleware/upload');
@@ -22,7 +22,6 @@ router.post('/:id/reject', authorize('admin'), rejectInspection);
 
 // Routes restricted to inspectors/admins
 router.use(authorize('inspector', 'admin'));
-router.get('/market-value', getMarketValue);
  router.get('/vin-history', getVinHistory);
 router.post('/:bookingId/start', startInspection);
 router.put('/:id', updateInspection);

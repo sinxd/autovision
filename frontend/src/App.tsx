@@ -30,7 +30,6 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminUsers from "./pages/admin/AdminUsers";
 import AdminCars from "./pages/admin/AdminCars";
 import AdminCarModels from "./pages/admin/AdminCarModels";
-import AdminCarColors from "./pages/admin/AdminCarColors";
 import AdminCities from "./pages/admin/AdminCities";
 import AdminWorkshops from "./pages/admin/AdminWorkshops";
 import AdminDiagram from "./pages/admin/AdminDiagram";
@@ -94,8 +93,6 @@ export default function App() {
                   <Route path="cars" element={<AdminCars />} />
                   <Route path="car-models" element={<AdminCarModels />} />
                   <Route path="car-models/:brandId" element={<AdminCarModels />} />
-                  <Route path="car-colors" element={<AdminCarColors />} />
-                  <Route path="car-colors/:brandId" element={<AdminCarColors />} />
                   <Route path="cities" element={<AdminCities />} />
                   <Route path="workshops" element={<AdminWorkshops />} />
                   <Route path="diagram" element={<AdminDiagram />} />

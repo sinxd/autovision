@@ -251,7 +251,7 @@ export default function AdminDashboard() {
                   <TableCell className="hidden md:table-cell">
                     <div className="flex flex-col">
                       <span className="font-medium text-slate-900">{booking.brand_name || booking.category_name || 'Kendaraan'} {booking.model_name || ''}</span>
-                      <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">{[booking.car_year, booking.car_color].filter(Boolean).join(' • ') || booking.category_name || '-'}</span>
+                      <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">{booking.category_name || '-'}</span>
                     </div>
                   </TableCell>
                   <TableCell className="hidden md:table-cell">{booking.city_name}</TableCell>
