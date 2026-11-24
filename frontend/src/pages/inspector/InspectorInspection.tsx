@@ -1279,7 +1279,7 @@ export default function InspectorInspection() {
 
     const handleSaveDraft = async () => {
         if (!inspectionId) return toast.error("Sesi belum terinisialisasi, coba refresh.");
-        if (!validateInfoKendaraan()) return;
+        // Draf boleh disimpan walau data belum lengkap; kelengkapan baru diperiksa saat laporan dikirim.
         setIsSaving(true);
         try {
             await api.put(`/inspections/${inspectionId}`, buildPayload());
