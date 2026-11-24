@@ -351,6 +351,22 @@ async function ensureSchema() {
     );
     if (isiBatas.affectedRows) console.log(`[schema] batas 24 jam diisi untuk ${isiBatas.affectedRows} inspeksi berjalan.`);
 
+    // Batas waktu penugasan (lihat utils/penugasanOtomatis.js):
+    //   assign_wait_since = sejak kapan booking lunas menunggu ditugaskan admin
+    //   assigned_at       = kapan inspektor ditugaskan (menunggu diterima/ditolak)
+    // Booking yang sedang menunggu saat fitur ini dipasang dihitung sejak server diperbarui.
+    await addColumn('bookings', 'assign_wait_since', 'assign_wait_since TIMESTAMP NULL DEFAULT NULL');
+    await addColumn('bookings', 'assigned_at', 'assigned_at TIMESTAMP NULL DEFAULT NULL');
+    await db.execute(
+      `UPDATE bookings SET assign_wait_since = NOW()
+        WHERE status = 'pending' AND payment_status = 'paid' AND inspector_id IS NULL AND assign_wait_since IS NULL`
+    );
+    await db.execute(
+      `UPDATE bookings SET assigned_at = NOW()
+        WHERE status IN ('pending', 'confirmed') AND payment_status = 'paid'
+          AND inspector_id IS NOT NULL AND inspector_accepted = 0 AND assigned_at IS NULL`
+    );
+
     console.log('[schema] ensureSchema selesai.');
   } catch (e) {
     console.error('[schema] ensureSchema gagal:', e.message);

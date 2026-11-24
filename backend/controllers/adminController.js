@@ -161,7 +161,7 @@ const updateBookingAdmin = async (req, res) => {
         // Penugasan baru perlu DITERIMA inspektor dulu sebelum "Terkonfirmasi".
         // Maka inspector_accepted di-reset ke 0; status TIDAK langsung confirmed.
         if (String(cur[0]?.inspector_id || '') !== String(inspector_id)) {
-            updateFields.push('inspector_accepted = 0');
+            updateFields.push('inspector_accepted = 0, assigned_at = NOW(), assign_wait_since = NULL');
             notifyNewInspector = inspector_id;
         }
     }
@@ -195,18 +195,18 @@ const updateBookingAdmin = async (req, res) => {
       );
     }
 
-    // Beri tahu inspektor yang baru ditugaskan untuk MENERIMA tugas.
+    // Beri tahu inspektor yang baru ditugaskan untuk MENERIMA tugas, beserta
+    // batas waktunya (24 jam / 3 jam sebelum jadwal). Bila tidak direspons sampai
+    // batas itu, tugas dialihkan otomatis (lihat utils/penugasanOtomatis.js).
+    // Notifikasi & email dikirim lewat fungsi bersama agar isinya sama dengan
+    // penugasan otomatis oleh sistem.
     if (notifyNewInspector) {
       try {
-        const [bk] = await db.execute('SELECT booking_number FROM bookings WHERE id = ?', [booking_id]);
-        await db.execute(
-          'INSERT INTO notifications (user_id, title, message, type, booking_id) VALUES (?, ?, ?, ?, ?)',
-          [notifyNewInspector, 'Tugas Inspeksi Baru',
-           `Anda mendapat tugas inspeksi ${bk[0]?.booking_number || ''}. Silakan Terima atau Tolak tugas ini.`,
-           'new_assignment', booking_id]
-        );
+        const { beriTahuTugasBaru } = require('../utils/penugasanOtomatis');
+        await beriTahuTugasBaru(booking_id, notifyNewInspector);
       } catch (e) { console.error('[notify inspector]', e.message); }
     }
+
 
     // Sinkronkan status inspeksi bila admin mengubah status booking lewat Edit.
     // Ini penting agar laporan customer ikut terbuka (gating ada di status inspeksi).
@@ -412,65 +412,9 @@ const assignInspector = async (req, res) => {
       });
     }
 
-    await db.execute(
-      'UPDATE bookings SET inspector_id = ?, inspector_accepted = 0 WHERE id = ?',
-      [inspector_id, booking_id]
-    );
-
-    // Create notification for customer
-    const [bookings] = await db.execute('SELECT customer_id, booking_number FROM bookings WHERE id = ?', [booking_id]);
-    const booking = bookings[0];
-
-    await db.execute(
-      'INSERT INTO notifications (user_id, title, message, type, booking_id) VALUES (?, ?, ?, ?, ?)',
-      [booking.customer_id, 'Inspektor Sedang Dikonfirmasi', `Inspektor telah ditugaskan untuk booking ${booking.booking_number} dan sedang mengonfirmasi tugas.`, 'booking_update', booking_id]
-    );
-
-    // Create notification for inspector (perlu menerima tugas dulu)
-    await db.execute(
-      'INSERT INTO notifications (user_id, title, message, type, booking_id) VALUES (?, ?, ?, ?, ?)',
-      [inspector_id, 'Tugas Inspeksi Baru', `Anda mendapat tugas inspeksi baru: ${booking.booking_number}. Silakan Terima atau Tolak.`, 'new_assignment', booking_id]
-    );
-
-    // Sapaan otomatis dari inspektor kepada customer (lihat utils/autoChat.js)
-    await sapaanInspektor(booking_id, inspector_id);
-
-    // Email ke customer: inspektor sudah ditugaskan (fail-safe)
-    try {
-      const [rows] = await db.execute(
-        `SELECT u.name, u.email, b.scheduled_date, b.scheduled_time, b.address,
-                c.name AS city_name, ins.name AS inspector_name
-         FROM bookings b JOIN users u ON b.customer_id = u.id
-         LEFT JOIN cities c ON b.city_id = c.id
-         LEFT JOIN users ins ON ins.id = ?
-         WHERE b.id = ?`,
-        [inspector_id, booking_id]
-      );
-      if (rows.length > 0 && rows[0].email) {
-        await sendEmail({
-          to: rows[0].email,
-          subject: `Inspektor Ditugaskan — Booking ${booking.booking_number}`,
-          html: emailTemplate({
-            title: 'Inspektor Telah Ditugaskan',
-            name: rows[0].name,
-            lines: ['Pembayaran Anda sudah kami terima dan inspektor telah ditugaskan untuk booking Anda.'],
-            info: [
-              ['Nomor booking', booking.booking_number],
-              ['Inspektor', rows[0].inspector_name || '-'],
-              ['Jadwal inspeksi', jadwalEmail(rows[0].scheduled_date, rows[0].scheduled_time)],
-              ['Lokasi', [rows[0].city_name, rows[0].address].filter(Boolean).join(' — ') || '-'],
-            ],
-            button: { label: 'Lihat Detail Booking', url: linkWeb(`/customer/booking/${booking_id}`) },
-            afterLines: [
-              'Inspektor akan mengonfirmasi tugas ini dan dapat menghubungi Anda melalui fitur chat di website.',
-              'Mohon pastikan kendaraan dan dokumennya (STNK/BPKB) tersedia di lokasi sesuai jadwal.',
-            ],
-          }),
-        });
-      }
-    } catch (e) {
-      console.error('[email] assignInspector:', e.message);
-    }
+    // Simpan penugasan + notifikasi customer & inspektor (dengan batas waktu
+    // respons), sapaan chat, dan email — fungsi yang sama dipakai penugasan otomatis.
+    await tugaskanInspektor(booking_id, inspector_id);
 
     await logActivity(req.user?.id, 'Menugaskan Inspektor',
       `Menugaskan inspektor (ID ${inspector_id}) ke booking ID ${booking_id}`);
@@ -481,6 +425,9 @@ const assignInspector = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
+// Diletakkan di sini (bukan di baris atas) agar nomor baris kode yang dikutip di buku tidak bergeser.
+const { tugaskanInspektor } = require('../utils/penugasanOtomatis');
 
 // @desc    Get all users for management
 // @route   GET /api/admin/users

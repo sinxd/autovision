@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/context/AuthContext";
 import { useSandbox } from "@/context/SandboxContext";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { KeteranganBatasInspeksi } from "@/components/shared/BatasWaktuInspeksi";
+import { KeteranganBatasInspeksi, KeteranganBatasPenugasan } from "@/components/shared/BatasWaktuInspeksi";
 import { MapPin, Calendar, Car, ArrowRight, Play, CheckCircle2, Loader2, Phone } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -232,7 +232,9 @@ export default function InspectorBookings() {
                   </Button>
                 </Link>
               ) : !b.inspector_accepted ? (
-                // Ditugaskan tapi belum diterima -> Terima / Tolak
+                // Ditugaskan tapi belum diterima -> Terima / Tolak (dengan batas waktu respons)
+                <div>
+                <KeteranganBatasPenugasan b={b} untuk="inspektor" className="block mb-3 text-center" />
                 <div className="flex gap-3">
                   <Button
                     onClick={() => rejectJob(b.id)}
@@ -249,6 +251,7 @@ export default function InspectorBookings() {
                   >
                     {busyId === b.id ? <Loader2 size={18} className="animate-spin" /> : <CheckCircle2 size={18} />} Terima Tugas
                   </Button>
+                </div>
                 </div>
               ) : b.status === 'in_progress' ? (
                 // Sudah dimulai -> lanjutkan mengisi

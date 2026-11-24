@@ -103,3 +103,58 @@ export function KeteranganBatasInspeksi({ b, className }: { b: any; className?: 
   }
   return null;
 }
+
+/**
+ * Batas waktu penugasan (lihat backend/utils/penugasanOtomatis.js), dari kolom
+ * `sisa_detik_tugas` (admin belum menugaskan) dan `sisa_detik_respons` (inspektor
+ * belum menerima/menolak) milik GET /bookings. Batasnya 24 jam, atau lebih awal
+ * bila jadwal sudah dekat. Nilainya tetap seperti saat data dimuat (tidak berjalan).
+ *  - untuk="admin": "Ditugaskan otomatis dalam …" / "Dialihkan otomatis dalam …"
+ *  - untuk="inspektor": "Terima atau tolak sebelum … (sisa …)"
+ */
+export function KeteranganBatasPenugasan({ b, untuk = "admin", className }: {
+  b: any; untuk?: "admin" | "inspektor"; className?: string;
+}) {
+  const tugas = b?.sisa_detik_tugas;
+  const respons = b?.sisa_detik_respons;
+  const ada = (v: any) => v !== null && v !== undefined;
+  const mepet = (n: number) => n <= PENGINGAT_DETIK;
+
+  if (untuk === "inspektor") {
+    if (!ada(respons)) return null;
+    const n = Number(respons);
+    if (n <= 0) {
+      return <span className={cn("text-xs font-bold text-red-600", className)}>Batas respons terlewati — tugas akan dialihkan</span>;
+    }
+    const batas = formatTanggalJam(new Date(Date.now() + n * 1000), { short: true });
+    return (
+      <span className={cn("text-xs font-semibold", mepet(n) ? "text-amber-600" : "text-slate-500", className)}>
+        Terima atau tolak sebelum {batas} (sisa {formatSisaWaktu(n, true)})
+      </span>
+    );
+  }
+
+  if (ada(tugas)) {
+    const n = Number(tugas);
+    if (n <= 0) {
+      return <span className={cn("text-[11px] font-bold text-red-600", className)}>Lewat batas — belum ada inspektor tersedia</span>;
+    }
+    return (
+      <span className={cn("text-[11px] font-semibold", mepet(n) ? "text-amber-600" : "text-slate-500", className)}>
+        Ditugaskan otomatis dalam {formatSisaWaktu(n, true)}
+      </span>
+    );
+  }
+  if (ada(respons)) {
+    const n = Number(respons);
+    if (n <= 0) {
+      return <span className={cn("text-[11px] font-bold text-red-600", className)}>Lewat batas respons — sedang dialihkan</span>;
+    }
+    return (
+      <span className={cn("text-[11px] font-semibold", mepet(n) ? "text-amber-600" : "text-slate-500", className)}>
+        Dialihkan otomatis dalam {formatSisaWaktu(n, true)}
+      </span>
+    );
+  }
+  return null;
+}

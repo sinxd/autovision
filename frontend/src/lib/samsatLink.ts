@@ -14,7 +14,7 @@ const JABAR = ["D", "E", "F", "T", "Z"];                    // Bandung, Cirebon,
 const JABODETABEK = ["B"];                                  // DKI Jakarta + Bekasi/Depok/Tangerang
 
 // URL portal resmi
-const URL_JATIM = "https://esamsat.jatimprov.go.id";
+const URL_JATIM = "https://bapenda.jatimprov.go.id/info/pkb";
 const URL_JABAR = "https://bapenda.jabarprov.go.id/infopkb";
 const URL_DKI = "https://samsat-pkb2.jakarta.go.id/";
 const URL_NASIONAL = "https://e-samsat.id/"; // fallback: pilih provinsi manual

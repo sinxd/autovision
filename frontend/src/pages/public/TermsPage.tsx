@@ -73,6 +73,7 @@ export default function TermsPage() {
                 <li>Pembatalan booking oleh customer paling lambat 24 jam sebelum jadwal inspeksi mendapat pengembalian dana 95%, dipotong biaya administrasi 5% untuk biaya payment gateway dan transfer.</li>
                 <li>Pembatalan booking oleh customer yang dilakukan kurang dari 24 jam sebelum jadwal inspeksi tidak dapat di-refund.</li>
                 <li>Pembatalan oleh pihak AutoVision mendapat pengembalian dana penuh (100%).</li>
+                <li>Bila hingga 3 jam sebelum jadwal belum ada inspektor yang menerima tugas, booking dijadwalkan ulang. Customer dapat menyetujui jadwal baru atau membatalkan booking dengan pengembalian dana penuh (100%).</li>
                 <li>Reschedule jadwal dapat diajukan secara gratis maksimal 1 kali dengan pemberitahuan minimal 24 jam sebelumnya.</li>
               </ul>
             </div>

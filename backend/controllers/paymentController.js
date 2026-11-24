@@ -164,7 +164,7 @@ const applyPaymentStatus = async (orderId, transactionStatus, fraudStatus, meta 
     return cur.payment_status;
   }
 
-  await db.execute('UPDATE bookings SET payment_status = ? WHERE id = ?', [localPaymentStatus, cur.id]);
+  await db.execute("UPDATE bookings SET assign_wait_since = IF(? = 'paid' AND payment_status <> 'paid', NOW(), assign_wait_since), payment_status = ? WHERE id = ?", [localPaymentStatus, localPaymentStatus, cur.id]);
 
   if (localPaymentStatus === 'paid') await kirimNotifikasiLunas(cur.id);
   return localPaymentStatus;
@@ -383,7 +383,7 @@ const simulatePayment = async (req, res) => {
     }
     await db.execute(
       `UPDATE bookings SET payment_status = 'paid', payment_type = 'sandbox',
-              snap_token = NULL, midtrans_order_id = NULL
+              snap_token = NULL, midtrans_order_id = NULL, assign_wait_since = NOW()
        WHERE id = ?`,
       [bk.id]
     );

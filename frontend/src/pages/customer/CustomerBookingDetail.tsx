@@ -196,8 +196,11 @@ export default function CustomerBookingDetail() {
     const jamTersisa = booking
         ? (new Date(`${String(booking.scheduled_date).slice(0, 10)}T${String(booking.scheduled_time || '00:00:00').slice(0, 8)}+07:00`).getTime() - Date.now()) / 3600000
         : 0;
-    const berhakRefund = perluRekeningRefund && jamTersisa >= 24;
-    const POTONGAN_ADMIN_PERSEN = 5;
+    // Jadwal ulang karena belum ada inspektor yang menerima tugas (refund_penuh dari server):
+    // dana kembali 100% tanpa potongan, berapa pun sisa waktunya.
+    const refundPenuh = !!booking?.refund_penuh;
+    const berhakRefund = perluRekeningRefund && (refundPenuh || jamTersisa >= 24);
+    const POTONGAN_ADMIN_PERSEN = refundPenuh ? 0 : 5;
     const hargaBayar = Number(booking?.inspection_price || 0);
     const nominalRefund = Math.round(hargaBayar * (100 - POTONGAN_ADMIN_PERSEN) / 100);
     const rp = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(n);
@@ -308,6 +311,20 @@ export default function CustomerBookingDetail() {
                         </Link>
                     )}
                 </div>
+
+                {/* Perlu jadwal ulang karena belum ada inspektor yang menerima tugas */}
+                {booking.status === 'needs_reschedule' && booking.refund_penuh && (
+                    <div className="mb-8 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800">
+                        <Info size={18} className="mt-0.5 shrink-0" />
+                        <div>
+                            <p className="font-bold">Inspeksi perlu dijadwalkan ulang</p>
+                            <p className="mt-0.5 opacity-90">
+                                Belum ada inspektor yang dapat menerima tugas untuk jadwal ini. Admin akan mengusulkan jadwal baru.
+                                Bila tidak berkenan, Anda dapat membatalkan booking dan dana dikembalikan penuh (100%).
+                            </p>
+                        </div>
+                    </div>
+                )}
 
                 {/* Usulan jadwal ulang — perlu keputusan customer */}
                 {hasPendingReschedule && (
@@ -737,12 +754,19 @@ export default function CustomerBookingDetail() {
                                 </p>
                                 <div className="rounded-xl bg-white/70 border border-green-200 p-3 text-xs text-green-900 space-y-1">
                                     <div className="flex justify-between"><span>Total dibayar</span><span>{rp(hargaBayar)}</span></div>
-                                    <div className="flex justify-between"><span>Biaya administrasi {POTONGAN_ADMIN_PERSEN}%</span><span>&minus; {rp(hargaBayar - nominalRefund)}</span></div>
+                                    {POTONGAN_ADMIN_PERSEN > 0 && (
+                                        <div className="flex justify-between"><span>Biaya administrasi {POTONGAN_ADMIN_PERSEN}%</span><span>&minus; {rp(hargaBayar - nominalRefund)}</span></div>
+                                    )}
                                     <div className="flex justify-between font-bold border-t border-green-200 pt-1"><span>Dana dikembalikan</span><span>{rp(nominalRefund)}</span></div>
                                 </div>
                                 <p className="text-xs text-green-800 leading-relaxed">
-                                    Pembatalan lebih dari 24 jam sebelum jadwal. Biaya administrasi menutup biaya payment gateway
-                                    dan transfer. Dana ditransfer manual dalam 1&ndash;3 hari kerja ke rekening berikut.
+                                    {refundPenuh ? (
+                                        <>Belum ada inspektor yang dapat menerima tugas sebelum jadwal, sehingga dana dikembalikan
+                                        penuh tanpa potongan. Dana ditransfer manual dalam 1&ndash;3 hari kerja ke rekening berikut.</>
+                                    ) : (
+                                        <>Pembatalan lebih dari 24 jam sebelum jadwal. Biaya administrasi menutup biaya payment gateway
+                                        dan transfer. Dana ditransfer manual dalam 1&ndash;3 hari kerja ke rekening berikut.</>
+                                    )}
                                 </p>
                                 <div className="grid grid-cols-1 gap-2">
                                     <Input
