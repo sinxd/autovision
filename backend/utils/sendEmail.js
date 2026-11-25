@@ -89,7 +89,7 @@ const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 const KONTAK = {
   whatsapp: '+62 896-7938-2029',
   waLink: 'https://wa.me/6289679382029',
-  email: 'support@autovision.co.id',
+  email: 'halo.autovision@gmail.com',
   jam: 'Senin – Sabtu, 08.00 – 17.00 WIB',
   instagram: 'https://instagram.com',
   facebook: 'https://facebook.com',

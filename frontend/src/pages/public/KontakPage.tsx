@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 const CONTACT_INFO = [
   { icon: Phone, title: "Telepon & WhatsApp", value: "+62 896-7938-2029" },
-  { icon: Mail, title: "Email", value: "support@autovision.co.id" },
+  { icon: Mail, title: "Email", value: "halo.autovision@gmail.com" },
   { icon: MapPin, title: "Kantor Pusat", value: "Jl. Otomotif No. 123, Jakarta Selatan, DKI Jakarta" },
   { icon: Clock, title: "Jam Operasional", value: "Senin - Sabtu, 08.00 - 17.00 WIB" },
 ];
