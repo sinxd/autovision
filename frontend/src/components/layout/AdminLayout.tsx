@@ -2,6 +2,7 @@ import { useState, ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import logo from "../../assets/logo.png";
+import logoPutih from "../../assets/logo-putih.png";
 import NotificationBell from "@/components/shared/NotificationBell";
 import { 
   LayoutDashboard, Users, Car, MapPin, 
@@ -53,7 +54,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       {/* Sidebar - Desktop */}
       <aside className="hidden lg:flex flex-col w-64 bg-[#060F24] bg-[radial-gradient(130%_130%_at_0%_0%,#1E3A8A_0%,#0B1B3B_55%,#060F24_100%)] text-white sticky top-0 h-screen">
         <div className="px-8 py-6 flex justify-center border-b border-slate-800/50 mb-2 shrink-0">
-          <img src={logo} alt="Auto Vision" className="h-10 w-auto brightness-0 invert" />
+          <img src={logoPutih} alt="AutoVision" className="h-10 w-auto" />
         </div>
 
         {/* Scrollbar dibuat tipis & gelap (kelas sidebar-scroll) agar tidak tampil sebagai scrollbar putih bawaan */}
@@ -105,7 +106,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         sidebarOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         <div className="p-6 flex justify-between items-center border-b border-slate-800/50 mb-4">
-          <img src={logo} alt="Auto Vision" className="h-8 w-auto brightness-0 invert" />
+          <img src={logoPutih} alt="AutoVision" className="h-8 w-auto" />
           <button onClick={() => setSidebarOpen(false)} className="p-2 hover:bg-slate-800 rounded-lg">
             <X size={24} />
           </button>

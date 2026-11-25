@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import logo from "@/assets/logo.png";
+import logoPutih from "@/assets/logo-putih.png";
 import NotificationBell from "@/components/shared/NotificationBell";
 
 const sidebarItems = [
@@ -41,7 +42,7 @@ export default function InspectorLayout({ children }: { children: ReactNode }) {
       <aside className="hidden lg:flex flex-col w-72 bg-[#060F24] bg-[radial-gradient(130%_130%_at_0%_0%,#1E3A8A_0%,#0B1B3B_55%,#060F24_100%)] text-white sticky top-0 h-screen overflow-hidden">
         <div className="p-8 pb-10">
           <div className="flex items-center gap-3 mb-10">
-            <img src={logo} alt="Auto Vision" className="h-10 w-auto brightness-0 invert" />
+            <img src={logoPutih} alt="AutoVision" className="h-10 w-auto" />
           </div>
 
           <div className="bg-slate-800/50 rounded-2xl p-4 flex items-center gap-4 border border-slate-700/50">
@@ -154,7 +155,7 @@ export default function InspectorLayout({ children }: { children: ReactNode }) {
       )}>
         <div className="p-6 pb-8">
           <div className="flex items-center justify-between mb-8">
-            <img src={logo} alt="Auto Vision" className="h-9 w-auto brightness-0 invert" />
+            <img src={logoPutih} alt="AutoVision" className="h-9 w-auto" />
             <button onClick={() => setSidebarOpen(false)} className="p-2 hover:bg-slate-800 rounded-lg">
               <X size={20} />
             </button>

@@ -1,5 +1,5 @@
 import { Instagram, Facebook, MessageCircle } from "lucide-react";
-import logo from "@/assets/logo.png";
+import logoPutih from "@/assets/logo-putih.png";
 import { Link } from "react-router-dom";
 
 export default function Footer() {
@@ -23,9 +23,7 @@ export default function Footer() {
         <div className="mb-16 grid grid-cols-1 gap-12 md:grid-cols-4">
           <div className="col-span-1 md:col-span-2">
             <div className="mb-6 flex items-center gap-3">
-              <div className="rounded-2xl bg-white p-3">
-                <img src={logo} alt="AutoVision" className="h-10 w-auto" />
-              </div>
+              <img src={logoPutih} alt="AutoVision" className="h-10 w-auto" />
             </div>
             <p className="mb-8 max-w-sm leading-relaxed text-blue-100/70">
               Layanan inspeksi mobil &amp; motor bekas independen di Indonesia. Kepastian dan
