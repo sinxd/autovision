@@ -155,16 +155,10 @@ async function beriTahuTugasBaru(bookingId, inspectorId, { otomatis = false } = 
 }
 
 /**
- * Menugaskan inspektor ke booking beserta seluruh pemberitahuannya:
- * notifikasi customer & inspektor, sapaan chat, dan email.
+ * Pemberitahuan ke customer bahwa inspektor sudah ditugaskan: notifikasi di
+ * website + email berisi nama inspektor, jadwal, dan lokasi.
  */
-async function tugaskanInspektor(bookingId, inspectorId, { otomatis = false } = {}) {
-  await db.execute(
-    `UPDATE bookings SET inspector_id = ?, inspector_accepted = 0,
-       assigned_at = NOW(), assign_wait_since = NULL
-     WHERE id = ?`,
-    [inspectorId, bookingId]
-  );
+async function kabarCustomerInspektor(bookingId) {
   const [[bk]] = await db.execute(
     `SELECT b.booking_number, b.customer_id, b.scheduled_date, b.scheduled_time, b.address,
             cu.name AS customer_name, cu.email AS customer_email, c.name AS city_name, ins.name AS inspector_name
@@ -175,15 +169,14 @@ async function tugaskanInspektor(bookingId, inspectorId, { otomatis = false } = 
       WHERE b.id = ?`,
     [bookingId]
   );
+  if (!bk) return;
   await beriTahu(bk.customer_id, 'Inspektor Sedang Dikonfirmasi',
     `Inspektor telah ditugaskan untuk booking ${bk.booking_number} dan sedang mengonfirmasi tugas.`,
     'booking_update', bookingId);
-  await beriTahuTugasBaru(bookingId, inspectorId, { otomatis });
-  await sapaanInspektor(bookingId, inspectorId);
   await kirimEmailAman(bk.customer_email, `Inspektor Ditugaskan — Booking ${bk.booking_number}`, {
     title: 'Inspektor Telah Ditugaskan',
     name: bk.customer_name,
-    lines: ['Pembayaran Anda sudah kami terima dan inspektor telah ditugaskan untuk booking Anda.'],
+    lines: ['Inspektor telah ditugaskan untuk booking Anda dan sedang mengonfirmasi jadwalnya.'],
     info: [
       ['Nomor booking', bk.booking_number],
       ['Inspektor', bk.inspector_name || '-'],
@@ -192,10 +185,35 @@ async function tugaskanInspektor(bookingId, inspectorId, { otomatis = false } = 
     ],
     button: { label: 'Lihat Detail Booking', url: linkWeb(`/customer/booking/${bookingId}`) },
     afterLines: [
-      'Inspektor akan mengonfirmasi tugas ini dan dapat menghubungi Anda melalui fitur chat di website.',
+      'Anda akan menerima email lagi begitu inspektor menerima tugas. Inspektor juga dapat menghubungi Anda melalui fitur chat di website.',
       'Mohon pastikan kendaraan dan dokumennya (STNK/BPKB) tersedia di lokasi sesuai jadwal.',
     ],
   });
+}
+
+/**
+ * Menugaskan inspektor ke booking beserta seluruh pemberitahuannya:
+ * notifikasi customer & inspektor, sapaan chat, dan email.
+ */
+async function tugaskanInspektor(bookingId, inspectorId, { otomatis = false } = {}) {
+  await db.execute(
+    `UPDATE bookings SET inspector_id = ?, inspector_accepted = 0,
+       assigned_at = NOW(), assign_wait_since = NULL
+     WHERE id = ?`,
+    [inspectorId, bookingId]
+  );
+  await beriTahuTugasBaru(bookingId, inspectorId, { otomatis });
+  await sapaanInspektor(bookingId, inspectorId);
+  await kabarCustomerInspektor(bookingId);
+}
+
+/**
+ * Penugasan manual oleh admin dari halaman Manajemen Booking (updateBookingAdmin):
+ * penyimpanan & sapaan chat sudah dilakukan di sana; di sini hanya pemberitahuan.
+ */
+async function kabarPenugasanManual(bookingId, inspectorId) {
+  await beriTahuTugasBaru(bookingId, inspectorId);
+  await kabarCustomerInspektor(bookingId);
 }
 
 // Cari & tugaskan inspektor otomatis. Mengembalikan nama inspektor, atau null bila tidak ada.
@@ -361,5 +379,5 @@ function startPenugasanScheduler() {
 
 module.exports = {
   BATAS_JAM, ALASAN_TANPA_INSPEKTOR, CATATAN_REFUND_PENUH, sqlSisaPenugasan, refundPenuh,
-  tugaskanInspektor, beriTahuTugasBaru, cariInspektor, runPenugasanCheck, startPenugasanScheduler,
+  tugaskanInspektor, beriTahuTugasBaru, kabarPenugasanManual, cariInspektor, runPenugasanCheck, startPenugasanScheduler,
 };

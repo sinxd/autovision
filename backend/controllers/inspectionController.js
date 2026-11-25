@@ -631,6 +631,9 @@ const rejectInspection = async (req, res) => {
         bookingId
       ]
     );
+    // ...dan email ke inspektor (tidak ditunggu)
+    require('../utils/emailKabar').revisiLaporan(bookingId, reason, BATAS_INSPEKSI_JAM)
+      .catch((e) => console.error('[inspection] email revisi:', e.message));
 
     await logActivity(req.user?.id, 'Menolak/Revisi Inspeksi',
       `Mengembalikan inspeksi ID ${inspectionId} ke inspektor untuk revisi${reason ? ` (alasan: ${reason})` : ''}`);

@@ -202,8 +202,8 @@ const updateBookingAdmin = async (req, res) => {
     // penugasan otomatis oleh sistem.
     if (notifyNewInspector) {
       try {
-        const { beriTahuTugasBaru } = require('../utils/penugasanOtomatis');
-        await beriTahuTugasBaru(booking_id, notifyNewInspector);
+        const { kabarPenugasanManual } = require('../utils/penugasanOtomatis');
+        await kabarPenugasanManual(booking_id, notifyNewInspector);   // inspektor + customer
       } catch (e) { console.error('[notify inspector]', e.message); }
     }
 
@@ -285,12 +285,12 @@ const updateBookingAdmin = async (req, res) => {
              'warning', booking_id]
           );
           if (b[0].inspector_id) {
-            await db.execute(
-              'INSERT INTO notifications (user_id, title, message, type, booking_id) VALUES (?, ?, ?, ?, ?)',
+            await db.execute('INSERT INTO notifications (user_id, title, message, type, booking_id) VALUES (?, ?, ?, ?, ?)',
               [b[0].inspector_id, 'Jadwal Inspeksi Dibatalkan',
                `Booking ${b[0].booking_number} yang ditugaskan kepada Anda dibatalkan oleh admin.`,
-               'warning', booking_id]
-            );
+               'warning', booking_id]);
+            // ...dan email ke inspektor (utils/emailKabar.js), tidak ditunggu
+            require('../utils/emailKabar').bookingDibatalkanKeInspektor(booking_id, b[0].inspector_id, 'admin').catch(() => {});
           }
         }
       } catch (e) { console.error('[notify cancel]', e.message); }
@@ -305,8 +305,8 @@ const updateBookingAdmin = async (req, res) => {
     // Beri tahu customer bila ada usulan jadwal baru yang menunggu persetujuan.
     if (usulanJadwal && bkSched.customer_id) {
       try {
-        await db.execute(
-          'INSERT INTO notifications (user_id, title, message, type, booking_id) VALUES (?, ?, ?, ?, ?)',
+        require('../utils/emailKabar').usulanJadwalUlang(booking_id).catch(() => {});   // email ke customer
+        await db.execute('INSERT INTO notifications (user_id, title, message, type, booking_id) VALUES (?, ?, ?, ?, ?)',
           [bkSched.customer_id, 'Usulan Jadwal Ulang',
            `Admin mengusulkan jadwal baru untuk booking ${bkSched.booking_number}: ${formatTanggal(tglBaru || tglLama)} pukul ${jamBaru || jamLama}. Mohon konfirmasi persetujuan Anda.`,
            'warning', booking_id]

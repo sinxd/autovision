@@ -236,6 +236,9 @@ const createBooking = async (req, res) => {
 
 // Diletakkan di sini (bukan di baris atas) agar nomor baris kode yang dikutip di buku tidak bergeser.
 const { sqlSisaPenugasan, refundPenuh, CATATAN_REFUND_PENUH } = require('../utils/penugasanOtomatis');
+// Email pemberitahuan alur booking (tidak ditunggu; kegagalan hanya dicatat di log).
+const emailKabar = require('../utils/emailKabar');
+const tanpaTunggu = (p) => p.catch((e) => console.error('[email kabar]', e.message));
 
 // @desc    Get all bookings (Admin: all, Customer: own, Inspector: assigned)
 // @route   GET /api/bookings
@@ -493,6 +496,7 @@ const cancelBooking = async (req, res) => {
           bookingId
         ]
       );
+      tanpaTunggu(emailKabar.bookingDibatalkanKeInspektor(bookingId, booking.inspector_id, 'customer'));
     }
 
     // Email pemberitahuan pembatalan (fail-safe). Booking lunas sudah dikirimi
@@ -622,6 +626,7 @@ const acceptJob = async (req, res) => {
        `Inspektor telah menerima tugas untuk booking ${bk.booking_number}. Jadwal Anda kini terkonfirmasi.`,
        'success', booking_id]
     );
+    tanpaTunggu(emailKabar.jadwalTerkonfirmasi(booking_id));
     res.json({ message: 'Tugas diterima', status: ['pending', 'confirmed'].includes(bk.status) ? 'confirmed' : bk.status });
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
@@ -674,6 +679,7 @@ const rejectJob = async (req, res) => {
          'warning', booking_id]
       );
     }
+    tanpaTunggu(emailKabar.tugasDitolak(booking_id, req.user.id));
     res.json({ message: 'Tugas ditolak', status: 'pending' });
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
@@ -721,6 +727,7 @@ const reportIssue = async (req, res) => {
        `Inspeksi (${bk.booking_number}) tertunda karena kendala di lapangan. Tim kami akan menghubungi Anda untuk penjadwalan ulang.`,
        'warning', booking_id]
     );
+    tanpaTunggu(emailKabar.kendalaDilaporkan(booking_id, reason));
     res.json({ message: 'Kendala dilaporkan. Admin akan menindaklanjuti.', status: 'needs_reschedule' });
   } catch (error) {
     console.error('[booking] reportIssue:', error.message);
@@ -780,6 +787,8 @@ const startInspection = async (req, res) => {
          `Inspektor telah memulai inspeksi untuk booking ${bk.booking_number}.`,
          'info', booking_id]
       );
+      // Email hanya saat pertama kali dimulai (bukan saat inspektor membuka form lagi).
+      if (bk.status !== 'in_progress') tanpaTunggu(emailKabar.inspeksiDimulai(booking_id));
     }
     res.json({ message: 'Inspeksi dimulai', status: 'in_progress' });
   } catch (error) {
@@ -886,6 +895,7 @@ const acceptReschedule = async (req, res) => {
          'warning', booking_id]
       );
     }
+    tanpaTunggu(emailKabar.jadwalUlangDijawab(booking_id, true));
 
     res.json({ message: 'Jadwal baru dikonfirmasi.', status: statusPulih });
   } catch (error) {
@@ -938,6 +948,7 @@ const declineReschedule = async (req, res) => {
          'warning', booking_id]
       );
     }
+    tanpaTunggu(emailKabar.jadwalUlangDijawab(booking_id, false, reason));
 
     res.json({ message: 'Usulan jadwal ditolak.', status: 'needs_reschedule' });
   } catch (error) {

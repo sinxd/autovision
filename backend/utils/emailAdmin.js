@@ -133,4 +133,4 @@ async function tanpaInspektor(bookingId, judul, keterangan) {
   });
 }
 
-module.exports = { bookingLunas, laporanMasuk, pencairanBaru, refundBaru, tanpaInspektor };
+module.exports = { kirimKeAdmin, bookingLunas, laporanMasuk, pencairanBaru, refundBaru, tanpaInspektor };
