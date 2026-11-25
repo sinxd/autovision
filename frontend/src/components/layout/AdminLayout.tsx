@@ -31,7 +31,7 @@ const sidebarItems = [
   { icon: BookOpen, label: "Booking", href: "/admin/bookings" },
   { icon: Wallet, label: "Klaim & Fee", href: "/admin/claims" },
   { icon: Banknote, label: "Refund", href: "/admin/refunds" },
-  { icon: BarChart3, label: "Laporan Transaksi", href: "/admin/report" },
+  { icon: BarChart3, label: "Pembukuan", href: "/admin/report" },
   { icon: MessageSquare, label: "Chat", href: "/admin/chat" },
   { icon: Mail, label: "Pesan Masuk", href: "/admin/contacts" },
   { icon: User, label: "Profil", href: "/admin/profile" },

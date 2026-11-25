@@ -366,6 +366,18 @@ async function ensureSchema() {
         WHERE status IN ('pending', 'confirmed') AND payment_status = 'paid'
           AND inspector_id IS NOT NULL AND inspector_accepted = 0 AND assigned_at IS NULL`
     );
+    // Waktu pembayaran lunas, dipakai halaman Pembukuan. Data lama diisi dari
+    // waktu notifikasi pembayaran ke admin (dibuat tepat saat pembayaran diterima),
+    // atau waktu booking dibuat bila notifikasinya tidak ada.
+    await addColumn('bookings', 'paid_at', 'paid_at DATETIME NULL DEFAULT NULL');
+    await db.execute(
+      `UPDATE bookings b SET b.paid_at = COALESCE(
+         (SELECT MIN(n.created_at) FROM notifications n WHERE n.booking_id = b.id AND n.type = 'payment'),
+         b.created_at)
+        WHERE b.paid_at IS NULL
+          AND (b.payment_status IN ('paid', 'refund_pending') OR EXISTS (SELECT 1 FROM refunds r WHERE r.booking_id = b.id))`
+    );
+
     // Kapan pengingat "segera terima tugas" terakhir dikirim ke inspektor.
     // Sudah diingatkan untuk penugasan saat ini bila nilainya >= assigned_at.
     await addColumn('bookings', 'assign_reminded_at', 'assign_reminded_at TIMESTAMP NULL DEFAULT NULL');

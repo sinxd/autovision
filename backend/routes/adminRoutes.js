@@ -6,9 +6,14 @@ const wallet = require('../controllers/walletController');
 const refund = require('../controllers/refundController');
 const upload = require('../middleware/upload');
 const sandbox = require('../controllers/sandboxController');
+const pembukuan = require('../controllers/pembukuanController');
 
 router.use(protect);
 router.use(authorize('admin'));
+
+// Pembukuan: uang masuk/keluar, kewajiban, pendapatan bersih (+ unduh Excel)
+router.get('/pembukuan', pembukuan.getPembukuan);
+router.get('/pembukuan/excel', pembukuan.unduhPembukuan);
 
 // Fase 7: klaim pencairan inspektor + pengaturan fee
 router.get('/claims', wallet.getClaims);
