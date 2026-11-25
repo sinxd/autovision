@@ -196,6 +196,14 @@ export default function CustomerBookingDetail() {
     const jamTersisa = booking
         ? (new Date(`${String(booking.scheduled_date).slice(0, 10)}T${String(booking.scheduled_time || '00:00:00').slice(0, 8)}+07:00`).getTime() - Date.now()) / 3600000
         : 0;
+    // Identitas kendaraan dari laporan inspeksi (kosong sampai inspektor mengisinya).
+    const detailKendaraan = ([
+        ['Merek & Model', [booking?.brand_name || booking?.report_brand, booking?.model_name || booking?.report_model].filter(Boolean).join(' ')],
+        ['Varian', booking?.variant_name || booking?.report_variant],
+        ['Tahun', booking?.report_year],
+        ['Warna', booking?.report_color],
+    ] as [string, any][]).filter(([, nilai]) => nilai !== null && nilai !== undefined && String(nilai).trim() !== '');
+
     // Jadwal ulang karena belum ada inspektor yang menerima tugas (refund_penuh dari server):
     // dana kembali 100% tanpa potongan, berapa pun sisa waktunya.
     const refundPenuh = !!booking?.refund_penuh;
@@ -500,10 +508,19 @@ export default function CustomerBookingDetail() {
                                         <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Plat Nomor</p>
                                         <p className="font-bold text-slate-900 uppercase">{booking.plate_number || '—'}</p>
                                     </div>
+                                    {/* Identitas kendaraan dicatat inspektor (sesuai STNK) saat pemeriksaan */}
+                                    {detailKendaraan.map(([label, nilai]) => (
+                                        <div key={label}>
+                                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{label}</p>
+                                            <p className="font-bold text-slate-900">{nilai}</p>
+                                        </div>
+                                    ))}
                                 </div>
-                                <p className="mt-6 text-xs text-slate-400 bg-slate-50 rounded-xl p-3">
-                                    Detail kendaraan (merek, model, varian, tahun, warna) akan dilengkapi oleh inspektor saat pemeriksaan, dan tampil di laporan hasil inspeksi.
-                                </p>
+                                {detailKendaraan.length === 0 && (
+                                    <p className="mt-6 text-xs text-slate-400 bg-slate-50 rounded-xl p-3">
+                                        Detail kendaraan (merek, model, varian, tahun, warna) akan dilengkapi oleh inspektor saat pemeriksaan, dan tampil di laporan hasil inspeksi.
+                                    </p>
+                                )}
                             </CardContent>
                         </Card>
 

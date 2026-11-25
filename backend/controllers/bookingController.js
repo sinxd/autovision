@@ -244,7 +244,11 @@ const getBookings = async (req, res) => {
   try {
     const sandbox = await isSandbox();
     let query = `
-      SELECT b.*, u.name as customer_name, u.phone as customer_phone, c.name as city_name, 
+      SELECT b.*,
+             -- Plat nomor: hasil pencatatan inspektor (sesuai STNK) bila sudah diisi,
+             -- selain itu plat yang diisi pelanggan saat pemesanan (boleh kosong).
+             COALESCE(NULLIF(TRIM(ins.plate_number), ''), b.plate_number) AS plate_number,
+             u.name as customer_name, u.phone as customer_phone, c.name as city_name, 
              cb.name as brand_name, COALESCE(b.inspection_price, vcat.price, cb.inspection_price) AS inspection_price, cm.name as model_name, 
              vcat.name as category_name,
              i.name as inspector_name,
@@ -293,7 +297,11 @@ const getBookings = async (req, res) => {
 const getBookingById = async (req, res) => {
   try {
     const [bookings] = await db.execute(
-      `SELECT b.*, u.name as customer_name, u.phone as customer_phone, u.email as customer_email,
+      `SELECT b.*,
+              -- Plat & identitas kendaraan hasil pencatatan inspektor (lihat getBookings)
+              COALESCE(NULLIF(TRIM(ins.plate_number), ''), b.plate_number) AS plate_number,
+              ins.brand AS report_brand, ins.model AS report_model, ins.variant AS report_variant,
+              u.name as customer_name, u.phone as customer_phone, u.email as customer_email,
               c.name as city_name, cb.name as brand_name, COALESCE(b.inspection_price, vcat.price, cb.inspection_price) AS inspection_price,
               cm.name as model_name, cv.name as variant_name, vcat.name as category_name,
               i.name as inspector_name,
@@ -312,6 +320,7 @@ const getBookingById = async (req, res) => {
        LEFT JOIN car_models cm ON cm.id = (SELECT x.car_model_id FROM inspections x WHERE x.booking_id = b.id)
        LEFT JOIN car_variants cv ON cv.id = (SELECT x.car_variant_id FROM inspections x WHERE x.booking_id = b.id)
        LEFT JOIN users i ON b.inspector_id = i.id
+       LEFT JOIN inspections ins ON ins.booking_id = b.id
        WHERE b.id = ?`,
       [req.params.id]
     );
