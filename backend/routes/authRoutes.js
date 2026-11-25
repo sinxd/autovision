@@ -3,8 +3,10 @@ const router = express.Router();
 const { 
   registerUser, loginUser, getUserProfile, updateUserProfile, 
   updateUserPassword, getUserById, forgotPassword, resetPassword, googleLogin,
-  verifyEmail, resendVerification, verifikasiLogin, kirimUlangKodeLogin
+  verifyEmail, resendVerification, verifikasiLogin, kirimUlangKodeLogin, aturDuaLangkah
 } = require('../controllers/authController');
+const { wajibKodeEmail } = require('../middleware/kodeAksi');
+const kodeEmail = require('../utils/kodeEmail');
 const { protect } = require('../middleware/auth');
 const upload = require('../middleware/upload');
 const { authLimiter } = require('../middleware/rateLimiter');
@@ -24,6 +26,12 @@ router.get('/profile', protect, getUserProfile);
 router.get('/users/:id', protect, getUserById);
 router.put('/profile', protect, updateUserProfile);
 router.put('/password', protect, updateUserPassword);
+// Verifikasi dua langkah: menyalakan langsung, mematikan perlu kode dari email.
+router.put('/dua-langkah', protect, (req, res, next) => (req.body.aktif ? aturDuaLangkah(req, res, next) : next()),
+  wajibKodeEmail('2fa', {
+    muatan: () => ({ aktif: false }),
+    setelah: (req, m, body, user) => kodeEmail.peringatan2FA(user, false, req),
+  }), aturDuaLangkah);
 
 router.post('/upload-avatar', protect, upload.single('avatar'), upload.compressImage, (req, res) => {
   if (!req.file) {

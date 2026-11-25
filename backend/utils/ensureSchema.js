@@ -370,6 +370,10 @@ async function ensureSchema() {
     // Sudah diingatkan untuk penugasan saat ini bila nilainya >= assigned_at.
     await addColumn('bookings', 'assign_reminded_at', 'assign_reminded_at TIMESTAMP NULL DEFAULT NULL');
 
+    // Verifikasi dua langkah: tiap pengguna bisa menyalakan/mematikan di halaman Profil.
+    // Bawaan 1 (aktif) untuk akun lama maupun baru.
+    await addColumn('users', 'two_factor_enabled', 'two_factor_enabled TINYINT(1) NOT NULL DEFAULT 1');
+
     // Verifikasi dua langkah & kode konfirmasi lewat email (utils/kodeEmail.js).
     // Kode asli tidak disimpan, hanya hash SHA-256-nya.
     await db.execute(

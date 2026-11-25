@@ -148,9 +148,9 @@ const loginUser = async (req, res) => {
         });
       }
 
-      // Verifikasi dua langkah (customer & inspektor): perangkat yang belum
-      // diingat wajib memasukkan kode 6 digit yang dikirim ke email.
-      if (kodeEmail.ROLE_WAJIB_2FA.includes(user.role)
+      // Verifikasi dua langkah (bila diaktifkan pengguna di Profil): perangkat yang
+      // belum diingat wajib memasukkan kode 6 digit yang dikirim ke email.
+      if (Number(user.two_factor_enabled) === 1
           && !(await kodeEmail.perangkatTepercaya(user.id, req.body.device_token))) {
         const { kode, challenge } = await kodeEmail.buatKode(user.id, 'login', { pakaiUlang: true });
         if (kode) await kodeEmail.kirimEmailKode(user, 'login', kode, { req });
@@ -204,6 +204,28 @@ const verifikasiLogin = async (req, res) => {
   }
 };
 
+// @desc    Menyalakan / mematikan verifikasi dua langkah akun sendiri
+// @route   PUT /api/auth/dua-langkah  { aktif }
+// @access  Private (mematikan perlu kode dari email, lihat routes/authRoutes.js)
+const aturDuaLangkah = async (req, res) => {
+  try {
+    const aktif = req.body.aktif ? 1 : 0;
+    await db.execute('UPDATE users SET two_factor_enabled = ? WHERE id = ?', [aktif, req.user.id]);
+    res.json({
+      two_factor_enabled: aktif,
+      message: aktif ? 'Verifikasi dua langkah diaktifkan.' : 'Verifikasi dua langkah dinonaktifkan.',
+    });
+    // Menyalakan: email pemberitahuan di sini. Mematikan: dikirim oleh middleware kode setelah berhasil.
+    if (aktif) {
+      const [[u]] = await db.execute('SELECT id, name, email FROM users WHERE id = ?', [req.user.id]);
+      kodeEmail.peringatan2FA(u, true, req).catch(() => {});
+    }
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 // @desc    Kirim ulang kode login
 // @route   POST /api/auth/login/kirim-ulang
 // @access  Public
@@ -229,7 +251,7 @@ const kirimUlangKodeLogin = async (req, res) => {
 const getUserProfile = async (req, res) => {
   try {
     const [users] = await db.execute(
-      'SELECT id, name, email, role, phone, avatar, is_active FROM users WHERE id = ?',
+      'SELECT id, name, email, role, phone, avatar, is_active, two_factor_enabled FROM users WHERE id = ?',
       [req.user.id]
     );
     const user = users[0];
@@ -670,5 +692,5 @@ module.exports = {
   updateUserProfile, updateUserPassword, getUserById,
   forgotPassword, resetPassword, googleLogin,
   verifyEmail, resendVerification, facebookLogin,
-  verifikasiLogin, kirimUlangKodeLogin,
+  verifikasiLogin, kirimUlangKodeLogin, aturDuaLangkah,
 };

@@ -12,12 +12,17 @@ import { toast } from "sonner";
 import api, { getFileUrl } from "@/lib/api";
 import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
 import { PotongFotoDialog } from "@/components/shared/PotongFotoDialog";
+import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
+import SyaratPassword from "@/components/shared/SyaratPassword";
+import { Pengaturan2FA } from "@/components/shared/Pengaturan2FA";
 
 export default function InspectorProfile() {
   const { user, updateUser } = useAuth();
   const [loading, setLoading] = useState(false);
   // Foto yang baru dipilih, menunggu dipotong (lihat PotongFotoDialog)
   const [fotoBaru, setFotoBaru] = useState<File | null>(null);
+  const [passwordData, setPasswordData] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -81,8 +86,21 @@ export default function InspectorProfile() {
 
   const handleSavePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Implementation for password change can be added here
-    toast.info("Fitur ganti password akan segera hadir.");
+    if (!passwordValid(passwordData.newPassword)) return toast.error(PESAN_PASSWORD);
+    if (passwordData.newPassword !== passwordData.confirmPassword) return toast.error("Konfirmasi password baru tidak cocok!");
+    setIsUpdatingPassword(true);
+    try {
+      await api.put("/auth/password", {
+        currentPassword: passwordData.currentPassword,
+        newPassword: passwordData.newPassword,
+      });
+      toast.success("Password berhasil diubah!");
+      setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Gagal mengubah password");
+    } finally {
+      setIsUpdatingPassword(false);
+    }
   };
 
   return (
@@ -166,24 +184,31 @@ export default function InspectorProfile() {
             <form onSubmit={handleSavePassword} className="space-y-6">
               <div className="space-y-3">
                 <Label className="text-xs font-black text-slate-400 uppercase tracking-widest">Password Saat Ini</Label>
-                <Input type="password" placeholder="••••••••" className="py-7 rounded-2xl bg-slate-50 border-none" />
+                <Input type="password" placeholder="••••••••" className="py-7 rounded-2xl bg-slate-50 border-none" required
+                  value={passwordData.currentPassword} onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })} />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-3">
                   <Label className="text-xs font-black text-slate-400 uppercase tracking-widest">Password Baru</Label>
-                  <Input type="password" placeholder="••••••••" className="py-7 rounded-2xl bg-slate-50 border-none" />
+                  <Input type="password" placeholder="••••••••" className="py-7 rounded-2xl bg-slate-50 border-none" required
+                    value={passwordData.newPassword} onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })} />
+                  <SyaratPassword password={passwordData.newPassword} />
                 </div>
                 <div className="space-y-3">
                   <Label className="text-xs font-black text-slate-400 uppercase tracking-widest">Konfirmasi Password Baru</Label>
-                  <Input type="password" placeholder="••••••••" className="py-7 rounded-2xl bg-slate-50 border-none" />
+                  <Input type="password" placeholder="••••••••" className="py-7 rounded-2xl bg-slate-50 border-none" required
+                    value={passwordData.confirmPassword} onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })} />
                 </div>
               </div>
-              <Button variant="outline" className="px-12 py-7 h-auto rounded-2xl font-black border-2 border-slate-100 hover:bg-slate-50 transition-all uppercase tracking-widest text-xs">
-                Update Password
+              <Button type="submit" variant="outline" disabled={isUpdatingPassword} className="px-12 py-7 h-auto rounded-2xl font-black border-2 border-slate-100 hover:bg-slate-50 transition-all uppercase tracking-widest text-xs">
+                {isUpdatingPassword ? <><Loader2 className="mr-2 animate-spin" size={16} /> Memperbarui...</> : "Update Password"}
               </Button>
             </form>
           </CardContent>
         </Card>
+
+        <Pengaturan2FA className="shadow-xl shadow-slate-200/50 rounded-3xl overflow-hidden"
+          headerClassName="bg-slate-50/50 border-b p-8" contentClassName="p-8" />
       </div>
       <PotongFotoDialog file={fotoBaru} onBatal={() => setFotoBaru(null)}
         onSelesai={(f) => { setFotoBaru(null); unggahAvatar(f); }} />

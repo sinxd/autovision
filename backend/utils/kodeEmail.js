@@ -1,5 +1,6 @@
 // Kode verifikasi lewat email (26 Nov 2026):
-//  - verifikasi dua langkah saat login (wajib untuk customer & inspektor),
+//  - verifikasi dua langkah saat login (setiap pengguna bisa menyalakan/mematikan di Profil;
+//    bawaannya aktif, dan mematikannya perlu kode dari email),
 //  - kode konfirmasi untuk aksi keuangan inspektor (ajukan pencairan, ganti rekening),
 //  - perangkat tepercaya ("ingat perangkat ini 30 hari"),
 //  - email peringatan keamanan (login perangkat baru, password/rekening diganti).
@@ -11,7 +12,6 @@ const db = require('../config/db');
 const { sendEmail, emailTemplate, linkWeb, rupiahEmail } = require('./sendEmail');
 const { formatTanggalJam } = require('./tanggal');
 
-const ROLE_WAJIB_2FA = ['customer', 'inspector'];
 const BERLAKU_MENIT = 10;
 const MAKS_PERCOBAAN = 5;
 const JEDA_KIRIM_ULANG_DETIK = 60;
@@ -144,6 +144,7 @@ const JUDUL_KODE = {
   login: { subjek: 'Kode Verifikasi Login', judul: 'Kode Verifikasi Login', aksi: 'masuk ke akun AutoVision Anda' },
   pencairan: { subjek: 'Kode Konfirmasi Pencairan Saldo', judul: 'Konfirmasi Pencairan Saldo', aksi: 'mengajukan pencairan saldo' },
   rekening: { subjek: 'Kode Konfirmasi Perubahan Rekening', judul: 'Konfirmasi Perubahan Rekening', aksi: 'mengubah rekening pencairan' },
+  '2fa': { subjek: 'Kode Konfirmasi Menonaktifkan Verifikasi Dua Langkah', judul: 'Nonaktifkan Verifikasi Dua Langkah', aksi: 'menonaktifkan verifikasi dua langkah' },
 };
 
 async function kirimEmailKode(user, tujuan, kode, { info = [], req } = {}) {
@@ -240,8 +241,14 @@ const peringatanRekeningDiganti = (user, rek, req) => emailKeamanan(user, 'Reken
   ['Rekening pencairan saldo pada akun inspektor Anda baru saja diganti. Pencairan berikutnya akan ditransfer ke rekening ini.'],
   [['Rekening baru', `${rek.bank_name} ${samarkanRekening(rek.bank_account_number)} a.n. ${rek.bank_account_name}`]], req);
 
+const peringatan2FA = (user, aktif, req) => emailKeamanan(user,
+  aktif ? 'Verifikasi Dua Langkah Diaktifkan' : 'Verifikasi Dua Langkah Dinonaktifkan',
+  [aktif
+    ? 'Verifikasi dua langkah pada akun AutoVision Anda telah diaktifkan. Login dari perangkat baru akan meminta kode dari email.'
+    : 'Verifikasi dua langkah pada akun AutoVision Anda telah dinonaktifkan. Login kini cukup dengan email dan password.'], [], req);
+
 module.exports = {
-  ROLE_WAJIB_2FA, BERLAKU_MENIT, KodeError,
+  BERLAKU_MENIT, KodeError, peringatan2FA,
   samarkanEmail, samarkanRekening, labelPerangkat, rupiahEmail,
   buatKode, perbaruiKode, cekKode, kirimEmailKode,
   perangkatTepercaya, ingatPerangkat, lupakanSemuaPerangkat,

@@ -16,6 +16,7 @@ import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
 import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
 import SyaratPassword from "@/components/shared/SyaratPassword";
 import { PotongFotoDialog } from "@/components/shared/PotongFotoDialog";
+import { Pengaturan2FA } from "@/components/shared/Pengaturan2FA";
 
 export default function AdminProfile() {
   const { user, updateUser } = useAuth();
@@ -260,6 +261,8 @@ export default function AdminProfile() {
                     </form>
                 </CardContent>
             </Card>
+
+            <Pengaturan2FA />
 
             {/* Mode Sandbox: untuk uji coba & demo, sengaja tidak ditaruh di dashboard */}
             <Card className={`border-none shadow-sm ${sandbox ? "ring-1 ring-amber-200 bg-amber-50/40" : ""}`}>
