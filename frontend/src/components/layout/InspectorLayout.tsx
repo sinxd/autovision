@@ -134,7 +134,9 @@ export default function InspectorLayout({ children }: { children: ReactNode }) {
             </div>
         </header>
 
-        <main data-gulir-utama className="flex-1 overflow-y-auto p-4 lg:p-10 pt-0">
+        {/* relative: elemen absolute di dalam halaman (mis. teks sr-only) ikut tergulir di sini,
+            tidak memanjangkan halaman browser dan menyisakan area putih di bawah */}
+        <main data-gulir-utama className="relative flex-1 overflow-y-auto p-4 lg:p-10 pt-0">
           {children}
         </main>
       </div>
