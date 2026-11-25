@@ -4,8 +4,10 @@
 //   1. Permintaan tanpa `kode`  -> data diperiksa, kode dikirim ke email, balasan 428 { butuh_kode: true }.
 //   2. Permintaan dengan `kode` -> kode diperiksa (harus untuk data yang sama persis), lalu diteruskan ke controller.
 //   3. Setelah controller berhasil (status 2xx) -> fungsi `setelah` dijalankan (mis. email ke admin).
+//   Saat mode sandbox menyala, langkah kode dilewati: data tetap diperiksa lalu langsung diteruskan.
 const db = require('../config/db');
 const kodeEmail = require('../utils/kodeEmail');
+const { isSandbox } = require('../utils/sandbox');
 
 /**
  * @param {string} tujuan - 'pencairan' | 'rekening'
@@ -21,7 +23,12 @@ function wajibKodeEmail(tujuan, { muatan, periksa, rincian, setelah }) {
       const data = muatan(req);
       const [[user]] = await db.execute('SELECT id, name, email FROM users WHERE id = ?', [req.user.id]);
 
-      if (!req.body.kode) {
+      const lewati = await isSandbox();
+
+      if (lewati) {
+        const salah = periksa ? await periksa(req, data) : null;
+        if (salah) return res.status(400).json(typeof salah === 'string' ? { message: salah } : salah);
+      } else if (!req.body.kode) {
         const salah = periksa ? await periksa(req, data) : null;
         if (salah) return res.status(400).json(typeof salah === 'string' ? { message: salah } : salah);
         const { kode } = await kodeEmail.buatKode(user.id, tujuan, { muatan: data });
@@ -34,7 +41,7 @@ function wajibKodeEmail(tujuan, { muatan, periksa, rincian, setelah }) {
         });
       }
 
-      await kodeEmail.cekKode({ userId: user.id, tujuan, kode: req.body.kode, muatan: data });
+      if (!lewati) await kodeEmail.cekKode({ userId: user.id, tujuan, kode: req.body.kode, muatan: data });
 
       if (setelah) {
         const jsonAsli = res.json.bind(res);

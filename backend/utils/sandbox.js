@@ -6,7 +6,9 @@
 //   - inspektor boleh memulai inspeksi kapan saja, tidak harus tepat di tanggal
 //     jadwal (normalnya ditolak bila belum tiba / sudah terlewat);
 //   - customer dapat menekan "Simulasi Bayar" sehingga booking langsung lunas
-//     tanpa melalui Midtrans.
+//     tanpa melalui Midtrans;
+//   - semua kode email dilewati: login 2FA, pencairan dana, ganti rekening,
+//     dan mematikan 2FA (26 Nov 2026).
 // Aturan lain (role, kepemilikan, status, jam operasional, dll.) TETAP berlaku.
 //
 // Nilainya disimpan di app_settings (setting_key = 'sandbox_mode') dan diubah
