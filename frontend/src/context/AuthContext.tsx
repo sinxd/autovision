@@ -14,9 +14,31 @@ export interface User {
   token?: string;
 }
 
+// Langkah kedua login (verifikasi dua langkah lewat kode email).
+export interface LangkahOtp {
+  butuh_otp: true;
+  challenge: string;
+  email: string;         // email yang disamarkan, mis. "iv***@gmail.com"
+  berlaku_menit: number;
+  message?: string;
+}
+
+// Perangkat yang dipilih "ingat 30 hari" menyimpan token per email di browser ini.
+const KUNCI_PERANGKAT = 'av_perangkat_tepercaya';
+const bacaPerangkat = (): Record<string, string> => {
+  try { return JSON.parse(localStorage.getItem(KUNCI_PERANGKAT) || '{}') || {}; } catch { return {}; }
+};
+const simpanPerangkat = (email: string, token: string) => {
+  try {
+    localStorage.setItem(KUNCI_PERANGKAT, JSON.stringify({ ...bacaPerangkat(), [email.trim().toLowerCase()]: token }));
+  } catch { /* penyimpanan browser tidak tersedia: perangkat tidak diingat */ }
+};
+
 interface AuthContextType {
   user: User | null;
-  login: (email: string, password: string) => Promise<boolean>;
+  login: (email: string, password: string) => Promise<true | LangkahOtp>;
+  verifikasiOtp: (challenge: string, kode: string, ingatPerangkat: boolean) => Promise<boolean>;
+  kirimUlangOtp: (challenge: string) => Promise<string>;
   loginWithGoogle: (credential: string) => Promise<boolean>;
   register: (data: any) => Promise<any>;
   logout: () => void;
@@ -49,17 +71,44 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     checkAuth();
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const simpanLogin = (userData: any) => {
+    const { device_token, ...data } = userData || {};
+    if (device_token) simpanPerangkat(data.email, device_token);
+    setUser(data);
+    localStorage.setItem('car_inspector_user', JSON.stringify(data));
+  };
+
+  const login = async (email: string, password: string): Promise<true | LangkahOtp> => {
     try {
-      const response = await api.post('/auth/login', { email, password });
-      const userData = response.data;
-      setUser(userData);
-      localStorage.setItem('car_inspector_user', JSON.stringify(userData));
+      const device_token = bacaPerangkat()[email.trim().toLowerCase()];
+      const response = await api.post('/auth/login', { email, password, device_token });
+      simpanLogin(response.data);
       return true;
     } catch (error: any) {
+      // 428 = password benar, tetapi perangkat ini perlu kode verifikasi dari email
+      if (error.response?.status === 428 && error.response?.data?.butuh_otp) return error.response.data as LangkahOtp;
       console.error('Login error:', error);
       // Lempar objek data lengkap bila ada (mis. needVerification), fallback ke pesan
       throw error.response?.data || { message: 'Login failed' };
+    }
+  };
+
+  const verifikasiOtp = async (challenge: string, kode: string, ingatPerangkat: boolean) => {
+    try {
+      const response = await api.post('/auth/login/verifikasi', { challenge, kode, ingat_perangkat: ingatPerangkat });
+      simpanLogin(response.data);
+      return true;
+    } catch (error: any) {
+      throw error.response?.data || { message: 'Verifikasi gagal' };
+    }
+  };
+
+  const kirimUlangOtp = async (challenge: string) => {
+    try {
+      const response = await api.post('/auth/login/kirim-ulang', { challenge });
+      return response.data?.message || 'Kode baru telah dikirim.';
+    } catch (error: any) {
+      throw error.response?.data || { message: 'Gagal mengirim ulang kode' };
     }
   };
 
@@ -100,7 +149,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, loginWithGoogle, register, logout, updateUser, isLoading }}>
+    <AuthContext.Provider value={{ user, login, verifikasiOtp, kirimUlangOtp, loginWithGoogle, register, logout, updateUser, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

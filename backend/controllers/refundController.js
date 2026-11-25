@@ -108,6 +108,8 @@ async function buatRefundUntukPembatalan(booking, opsi = {}) {
          'payment', booking.id]
       );
     }
+    require('../utils/emailAdmin').refundBaru(booking, kebijakan.amount, kebijakan.percent)
+      .catch((e) => console.error('[refund] email admin:', e.message));
   }
 
   // Email rincian ke customer.

@@ -4,13 +4,14 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { toast } from "sonner";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, type LangkahOtp } from "@/context/AuthContext";
+import { InputKode, KirimUlangKode } from "@/components/shared/KodeVerifikasi";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Loader2, ChevronLeft, Mail, Lock, Eye, EyeOff,
-  ShieldCheck, FileText, Wrench,
+  ShieldCheck, FileText, Wrench, MailCheck,
 } from "lucide-react";
 import logo from "@/assets/logo.png";
 import GoogleLoginButton from "@/components/auth/GoogleLoginButton";
@@ -29,10 +30,14 @@ const FEATURES = [
 ];
 
 export default function LoginPage() {
-  const { user, login, isLoading: isAuthLoading } = useAuth();
+  const { user, login, verifikasiOtp, kirimUlangOtp, isLoading: isAuthLoading } = useAuth();
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // Verifikasi dua langkah: setelah password benar, perangkat baru wajib memasukkan kode dari email.
+  const [otp, setOtp] = useState<LangkahOtp | null>(null);
+  const [kode, setKode] = useState("");
+  const [ingatPerangkat, setIngatPerangkat] = useState(true);
 
   useEffect(() => {
     if (!isAuthLoading && user) {
@@ -57,7 +62,13 @@ export default function LoginPage() {
   const onSubmit = async (data: LoginFormValues) => {
     setIsSubmitting(true);
     try {
-      await login(data.email, data.password);
+      const hasil = await login(data.email, data.password);
+      if (hasil !== true) {
+        setKode("");
+        setOtp(hasil);
+        toast.info(hasil.message || "Kode verifikasi telah dikirim ke email Anda.");
+        return;
+      }
       toast.success("Berhasil masuk!");
     } catch (error: any) {
       // Akun belum verifikasi -> arahkan ke halaman cek email
@@ -69,6 +80,32 @@ export default function LoginPage() {
       toast.error(error?.message || error?.toString?.() || "Login gagal.");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const kirimKode = async (k = kode) => {
+    if (!otp || k.length !== 6 || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      await verifikasiOtp(otp.challenge, k, ingatPerangkat);
+      toast.success("Berhasil masuk!");
+    } catch (error: any) {
+      toast.error(error?.message || "Kode tidak valid.");
+      setKode("");
+      if (error?.sesi_berakhir) setOtp(null);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const kirimUlang = async () => {
+    if (!otp) return;
+    try {
+      toast.success(await kirimUlangOtp(otp.challenge));
+    } catch (error: any) {
+      toast.error(error?.message || "Gagal mengirim ulang kode.");
+      if (error?.sesi_berakhir) setOtp(null);
+      throw error;
     }
   };
 
@@ -157,6 +194,52 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {otp ? (
+            <div className="space-y-5">
+              <div className="flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4">
+                <MailCheck size={20} className="mt-0.5 shrink-0 text-blue-600" />
+                <div className="text-sm text-slate-600">
+                  <p className="font-bold text-slate-800">Verifikasi dua langkah</p>
+                  <p className="mt-0.5">
+                    Masukkan 6 digit kode yang kami kirim ke <b className="text-slate-800">{otp.email}</b>.
+                    Kode berlaku {otp.berlaku_menit || 10} menit.
+                  </p>
+                </div>
+              </div>
+              <InputKode value={kode} onChange={setKode} onLengkap={kirimKode} disabled={isSubmitting} />
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={ingatPerangkat}
+                  onChange={(e) => setIngatPerangkat(e.target.checked)}
+                  className="h-4 w-4 rounded accent-blue-600"
+                />
+                Ingat perangkat ini selama 30 hari
+              </label>
+              <Button
+                type="button"
+                onClick={() => kirimKode()}
+                disabled={isSubmitting || kode.length !== 6}
+                className="h-12 w-full rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 text-base font-bold shadow-lg shadow-blue-600/20"
+              >
+                {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Memeriksa…</> : "Verifikasi & Masuk"}
+              </Button>
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => { setOtp(null); setKode(""); }}
+                  className="text-sm font-semibold text-slate-500 hover:text-slate-800"
+                >
+                  ← Kembali
+                </button>
+                <KirimUlangKode onKirim={kirimUlang} />
+              </div>
+              <p className="text-xs leading-relaxed text-slate-400">
+                Tidak menerima email? Periksa folder Spam/Promosi. Jangan berikan kode ini kepada siapa pun.
+              </p>
+            </div>
+          ) : (
+          <>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="email" className="text-sm font-semibold text-slate-700">Email</Label>
@@ -228,6 +311,8 @@ export default function LoginPage() {
               Daftar sekarang
             </Link>
           </p>
+          </>
+          )}
         </div>
       </main>
     </div>

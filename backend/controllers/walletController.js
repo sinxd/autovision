@@ -401,4 +401,6 @@ const updateFees = async (req, res) => {
 
 module.exports = {
   creditInspectorEarning, getWallet, updateBank, requestClaim, getClaims, reviewClaim, getFees, updateFees,
+  // dipakai middleware kode konfirmasi email (routes/walletRoutes.js)
+  bacaRekening, cekRekening, rekeningInspektor, computeBalance,
 };

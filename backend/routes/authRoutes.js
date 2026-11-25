@@ -3,7 +3,7 @@ const router = express.Router();
 const { 
   registerUser, loginUser, getUserProfile, updateUserProfile, 
   updateUserPassword, getUserById, forgotPassword, resetPassword, googleLogin,
-  verifyEmail, resendVerification
+  verifyEmail, resendVerification, verifikasiLogin, kirimUlangKodeLogin
 } = require('../controllers/authController');
 const { protect } = require('../middleware/auth');
 const upload = require('../middleware/upload');
@@ -12,6 +12,9 @@ const { validateRegister, validateLogin } = require('../middleware/validate');
 
 router.post('/register', authLimiter, validateRegister, registerUser);
 router.post('/login', authLimiter, validateLogin, loginUser);
+// Verifikasi dua langkah: kode 6 digit dari email (utils/kodeEmail.js)
+router.post('/login/verifikasi', authLimiter, verifikasiLogin);
+router.post('/login/kirim-ulang', authLimiter, kirimUlangKodeLogin);
 router.post('/google', googleLogin);
 router.get('/verify-email', verifyEmail);
 router.post('/resend-verification', authLimiter, resendVerification);

@@ -296,10 +296,10 @@ const completeInspection = async (req, res) => {
       [bookingId]
     );
 
-    // Notifikasi ke SEMUA admin untuk verifikasi hasil
-    const [admins] = await db.execute(
-      'SELECT id FROM users WHERE role = "admin"'
-    );
+    // Notifikasi ke SEMUA admin untuk verifikasi hasil, ditambah email ke admin
+    // (tidak ditunggu agar inspektor langsung mendapat balasan; lihat utils/emailAdmin.js).
+    require('../utils/emailAdmin').laporanMasuk(bookingId).catch((e) => console.error('[inspection] email admin:', e.message));
+    const [admins] = await db.execute('SELECT id FROM users WHERE role = "admin"');
 
     for (const admin of admins) {
       await db.execute(

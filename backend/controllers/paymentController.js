@@ -93,8 +93,8 @@ async function kirimNotifikasiLunas(bookingId, { sandbox = false } = {}) {
      `Pembayaran untuk booking ${bk.booking_number} telah diverifikasi. Admin akan menugaskan inspektor untuk Anda.${tanda}`,
      'success', bk.id]
   );
-  // Tidak ditunggu, supaya balasan ke webhook Midtrans tetap cepat (sendEmail tidak melempar error).
-  kirimEmailBuktiBayar(bk.id, sandbox).catch((e) => console.error('[payment] email bukti bayar:', e.message));
+  // Email bukti bayar ke customer & email ke admin tidak ditunggu, supaya balasan ke webhook Midtrans tetap cepat.
+  kirimEmailLunas(bk.id, sandbox).catch((e) => console.error('[payment] email lunas:', e.message));
   const [admins] = await db.execute("SELECT id FROM users WHERE role = 'admin'");
   for (const admin of admins) {
     await db.execute(
@@ -394,5 +394,14 @@ const simulatePayment = async (req, res) => {
     res.status(500).json({ message: 'Gagal mensimulasikan pembayaran.' });
   }
 };
+
+// Email setelah pembayaran lunas: bukti bayar ke customer dan pemberitahuan ke admin
+// (dipanggil dari kirimNotifikasiLunas di atas). Diletakkan di bawah agar nomor
+// baris kode yang dikutip di buku tidak bergeser.
+const emailAdmin = require('../utils/emailAdmin');
+async function kirimEmailLunas(bookingId, sandbox) {
+  await kirimEmailBuktiBayar(bookingId, sandbox);
+  await emailAdmin.bookingLunas(bookingId, { sandbox });
+}
 
 module.exports = { getPaymentSnapToken, paymentCallback, checkPaymentStatus, simulatePayment, applyPaymentStatus };

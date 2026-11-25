@@ -3,6 +3,7 @@ const { sendEmail, emailTemplate, jadwalEmail, linkWeb } = require('./sendEmail'
 const { formatTanggalJam } = require('./tanggal');
 const { logActivity } = require('./activityLog');
 const { isSandbox } = require('./sandbox');
+const emailAdmin = require('./emailAdmin');
 
 let sapaanInspektor = async () => {};
 try { ({ sapaanInspektor } = require('./autoChat')); } catch (e) { /* chat otomatis opsional */ }
@@ -27,6 +28,7 @@ try { ({ sapaanInspektor } = require('./autoChat')); } catch (e) { /* chat otoma
 const BATAS_JAM = 24;
 const ADMIN_SEBELUM_JADWAL_JAM = 6;
 const INSPEKTOR_SEBELUM_JADWAL_JAM = 3;
+const PENGINGAT_RESPONS_JAM = 3;   // pengingat ke inspektor saat sisa waktu merespons tinggal 3 jam
 const MINIMAL_RESPONS_JAM = 1;
 const ALASAN_TANPA_INSPEKTOR = 'Belum ada inspektor yang menerima tugas hingga 3 jam sebelum jadwal.';
 const CATATAN_REFUND_PENUH = 'Belum ada inspektor yang dapat menerima tugas sebelum jadwal — dana dikembalikan penuh.';
@@ -208,9 +210,9 @@ async function tugaskanOtomatis(bk, alasan) {
       [bk.id]
     );
     if (sudah.length === 0) {
-      await beriTahuAdmin('Belum Ada Inspektor Tersedia',
-        `${alasan} Sistem tidak menemukan inspektor yang tersedia untuk booking ${bk.booking_number}. Mohon tugaskan secara manual.`,
-        'warning', bk.id);
+      const pesan = `${alasan} Sistem tidak menemukan inspektor yang tersedia untuk booking ${bk.booking_number}. Mohon tugaskan secara manual.`;
+      await beriTahuAdmin('Belum Ada Inspektor Tersedia', pesan, 'warning', bk.id);
+      emailAdmin.tanpaInspektor(bk.id, 'Belum Ada Inspektor Tersedia', pesan).catch(() => {});
     }
     return null;
   }
@@ -262,9 +264,9 @@ async function runPenugasanCheck() {
           await beriTahu(bk.inspector_id, 'Tugas Dilepas',
             `Tugas booking ${bk.booking_number} dilepas karena tidak diterima sebelum batas waktu.`, 'warning', bk.id);
         }
-        await beriTahuAdmin('Perlu Jadwal Ulang',
-          `Booking ${bk.booking_number} belum mendapat inspektor sampai 3 jam sebelum jadwal. Usulkan jadwal baru kepada customer.`,
-          'warning', bk.id);
+        const pesanAdmin = `Booking ${bk.booking_number} belum mendapat inspektor sampai 3 jam sebelum jadwal. Usulkan jadwal baru kepada customer.`;
+        await beriTahuAdmin('Perlu Jadwal Ulang', pesanAdmin, 'warning', bk.id);
+        emailAdmin.tanpaInspektor(bk.id, 'Perlu Jadwal Ulang', pesanAdmin).catch(() => {});
         await beriTahu(bk.customer_id, 'Inspeksi Perlu Dijadwalkan Ulang',
           `Belum ada inspektor yang dapat menerima tugas untuk booking ${bk.booking_number}. Admin akan mengusulkan jadwal baru; ` +
           'bila tidak berkenan, Anda dapat membatalkan booking dengan pengembalian dana penuh.', 'warning', bk.id);
@@ -278,6 +280,43 @@ async function runPenugasanCheck() {
         });
         await logActivity(null, 'Perlu Jadwal Ulang (Otomatis)', `${bk.booking_number}: ${ALASAN_TANPA_INSPEKTOR}`);
       }
+    }
+
+    // 1b. Pengingat ke inspektor: sisa waktu merespons tinggal <= 3 jam (sekali per penugasan,
+    //     dan baru setelah 1 jam sejak ditugaskan agar tidak bertumpuk dengan email tugas baru)
+    const [perluIngat] = await db.execute(
+      `SELECT b.id, b.booking_number, b.inspector_id, b.scheduled_date, b.scheduled_time,
+              u.name AS inspector_name, u.email AS inspector_email,
+              TIMESTAMPDIFF(SECOND, NOW(), ${tenggatRespons('b', sandbox)}) AS sisa
+         FROM bookings b JOIN users u ON u.id = b.inspector_id
+        WHERE ${MENUNGGU_RESPONS('b')}
+          AND NOW() >= b.assigned_at + INTERVAL 1 HOUR
+          AND NOW() < ${tenggatRespons('b', sandbox)}
+          AND NOW() >= ${tenggatRespons('b', sandbox)} - INTERVAL ${PENGINGAT_RESPONS_JAM} HOUR
+          AND (b.assign_reminded_at IS NULL OR b.assign_reminded_at < b.assigned_at)`
+    );
+    for (const bk of perluIngat) {
+      const [upd] = await db.execute(
+        'UPDATE bookings SET assign_reminded_at = NOW() WHERE id = ? AND (assign_reminded_at IS NULL OR assign_reminded_at < assigned_at)',
+        [bk.id]
+      );
+      if (upd.affectedRows === 0) continue;
+      const batas = waktuDariSisa(bk.sisa);
+      await beriTahu(bk.inspector_id, 'Segera Terima atau Tolak Tugas',
+        `Tugas ${bk.booking_number} belum Anda respons. Terima atau tolak sebelum ${batas}; bila tidak, tugas dialihkan ke inspektor lain.`,
+        'warning', bk.id);
+      await kirimEmailAman(bk.inspector_email, `Segera Respons Tugas ${bk.booking_number} — AutoVision`, {
+        title: 'Tugas Menunggu Respons Anda',
+        name: bk.inspector_name,
+        lines: ['Tugas inspeksi berikut belum Anda terima atau tolak.'],
+        info: [
+          ['Nomor booking', bk.booking_number],
+          ['Jadwal inspeksi', jadwalEmail(bk.scheduled_date, bk.scheduled_time)],
+          ['Batas merespons', batas],
+        ],
+        button: { label: 'Terima atau Tolak Tugas', url: linkWeb('/inspector/bookings') },
+        afterLines: ['Bila tidak direspons sampai batas waktu, tugas dialihkan otomatis ke inspektor lain.'],
+      });
     }
 
     // 2. Inspektor tidak merespons dalam batas waktu -> lepas tugas & cari pengganti

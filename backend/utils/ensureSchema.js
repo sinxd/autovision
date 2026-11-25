@@ -366,6 +366,45 @@ async function ensureSchema() {
         WHERE status IN ('pending', 'confirmed') AND payment_status = 'paid'
           AND inspector_id IS NOT NULL AND inspector_accepted = 0 AND assigned_at IS NULL`
     );
+    // Kapan pengingat "segera terima tugas" terakhir dikirim ke inspektor.
+    // Sudah diingatkan untuk penugasan saat ini bila nilainya >= assigned_at.
+    await addColumn('bookings', 'assign_reminded_at', 'assign_reminded_at TIMESTAMP NULL DEFAULT NULL');
+
+    // Verifikasi dua langkah & kode konfirmasi lewat email (utils/kodeEmail.js).
+    // Kode asli tidak disimpan, hanya hash SHA-256-nya.
+    await db.execute(
+      `CREATE TABLE IF NOT EXISTS verification_codes (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         user_id INT NOT NULL,
+         purpose VARCHAR(20) NOT NULL,
+         challenge CHAR(64) NOT NULL,
+         code_hash CHAR(64) NOT NULL,
+         payload_hash CHAR(64) NULL,
+         attempts TINYINT NOT NULL DEFAULT 0,
+         expires_at DATETIME NOT NULL,
+         used_at DATETIME NULL,
+         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         UNIQUE KEY uniq_challenge (challenge),
+         INDEX idx_user_purpose (user_id, purpose),
+         CONSTRAINT fk_verification_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+       )`
+    );
+    // Perangkat yang dipilih "ingat 30 hari" setelah lolos verifikasi dua langkah.
+    await db.execute(
+      `CREATE TABLE IF NOT EXISTS trusted_devices (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         user_id INT NOT NULL,
+         token_hash CHAR(64) NOT NULL,
+         device_label VARCHAR(150) NULL,
+         ip_address VARCHAR(45) NULL,
+         expires_at DATETIME NOT NULL,
+         last_used_at DATETIME NULL,
+         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         UNIQUE KEY uniq_token (token_hash),
+         INDEX idx_user (user_id),
+         CONSTRAINT fk_trusted_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+       )`
+    );
 
     console.log('[schema] ensureSchema selesai.');
   } catch (e) {

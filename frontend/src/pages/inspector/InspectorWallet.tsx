@@ -9,6 +9,7 @@ import api, { getFileUrl } from "@/lib/api";
 import { toast } from "sonner";
 import { formatTanggal } from "@/lib/utils";
 import { RupiahInput } from "@/components/shared/RupiahInput";
+import { DialogKodeEmail } from "@/components/shared/KodeVerifikasi";
 
 const rupiah = (n: number) => `Rp ${Number(n || 0).toLocaleString("id-ID")}`;
 const kosong = { bank_name: "", bank_account_number: "", bank_account_name: "" };
@@ -23,6 +24,10 @@ export default function InspectorWallet() {
   const [editRek, setEditRek] = useState(false);
   const [rek, setRek] = useState(kosong);
   const [savingRek, setSavingRek] = useState(false);
+
+  // Kode konfirmasi dari email untuk ganti rekening & pengajuan pencairan.
+  // Server membalas 428 { butuh_kode } lalu permintaan diulang dengan menyertakan kode.
+  const [konfirmasi, setKonfirmasi] = useState<null | { jenis: "rekening" | "pencairan"; email?: string }>(null);
 
   const load = async () => {
     try {
@@ -40,33 +45,60 @@ export default function InspectorWallet() {
     setEditRek(true);
   };
 
-  const simpanRek = async () => {
+  // Tanpa kode: server mengirim kode ke email (428). Dengan kode: perubahan disimpan.
+  const simpanRek = async (kode?: string) => {
     setSavingRek(true);
     try {
-      const res = await api.put("/wallet/bank", rek);
+      const res = await api.put("/wallet/bank", { ...rek, ...(kode ? { kode } : {}) });
       toast.success(res.data?.message || "Rekening pencairan tersimpan.");
       // Perbarui data lokal dulu agar tampilan rekening tidak membaca data lama.
       setData((d: any) => ({ ...d, bank: res.data?.bank || { ...rek } }));
       setEditRek(false);
+      setKonfirmasi(null);
       await load();
     } catch (e: any) {
+      if (e.response?.status === 428 && e.response?.data?.butuh_kode) {
+        setKonfirmasi({ jenis: "rekening", email: e.response.data.email });
+        toast.info(e.response.data.message);
+        return;
+      }
       toast.error(e.response?.data?.message || "Gagal menyimpan rekening.");
+      if (kode) throw e;
     } finally { setSavingRek(false); }
   };
 
-  const submitClaim = async () => {
+  const submitClaim = async (kode?: string) => {
     const amt = amount;
     if (!amt || amt <= 0) { toast.error("Masukkan nominal yang valid."); return; }
     setBusy(true);
     try {
-      await api.post("/wallet/claim", { amount: amt });
+      await api.post("/wallet/claim", { amount: amt, ...(kode ? { kode } : {}) });
       toast.success("Klaim diajukan. Menunggu persetujuan admin.");
       setAmount(0);
+      setKonfirmasi(null);
       await load();
     } catch (e: any) {
+      if (e.response?.status === 428 && e.response?.data?.butuh_kode) {
+        setKonfirmasi({ jenis: "pencairan", email: e.response.data.email });
+        toast.info(e.response.data.message);
+        return;
+      }
       toast.error(e.response?.data?.message || "Gagal mengajukan klaim.");
       if (e.response?.data?.code === "BANK_REQUIRED") bukaEditRek();
+      if (kode) throw e;
     } finally { setBusy(false); }
+  };
+
+  // Kirim ulang kode = ulangi permintaan tanpa kode.
+  const kirimUlangKode = async () => {
+    try {
+      if (konfirmasi?.jenis === "rekening") await api.put("/wallet/bank", rek);
+      else await api.post("/wallet/claim", { amount });
+    } catch (e: any) {
+      if (e.response?.status === 428) { toast.success(e.response.data.message); return; }
+      toast.error(e.response?.data?.message || "Gagal mengirim ulang kode.");
+      throw e;
+    }
   };
 
   // approved = admin sudah mentransfer dana beserta bukti transfer.
@@ -139,7 +171,7 @@ export default function InspectorWallet() {
                     <Input placeholder="Nama pemilik rekening" maxLength={100} value={rek.bank_account_name}
                       onChange={(e) => setRek({ ...rek, bank_account_name: e.target.value })} className="rounded-xl" />
                     <div className="flex gap-2">
-                      <Button onClick={simpanRek} disabled={savingRek} className="bg-blue-600 rounded-xl font-bold gap-2">
+                      <Button onClick={() => simpanRek()} disabled={savingRek} className="bg-blue-600 rounded-xl font-bold gap-2">
                         {savingRek ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Simpan Rekening
                       </Button>
                       {adaRek && (
@@ -169,7 +201,7 @@ export default function InspectorWallet() {
                     <RupiahInput value={amount} onValueChange={setAmount} placeholder="Nominal (Rp)"
                       disabled={!adaRek} className="py-6 rounded-xl font-bold" />
                   </div>
-                  <Button onClick={submitClaim} disabled={busy || !adaRek} className="bg-gradient-to-r from-blue-600 to-blue-700 rounded-xl font-bold px-8 py-6 gap-2">
+                  <Button onClick={() => submitClaim()} disabled={busy || !adaRek} className="bg-gradient-to-r from-blue-600 to-blue-700 rounded-xl font-bold px-8 py-6 gap-2">
                     {busy ? <Loader2 size={18} className="animate-spin" /> : <>Ajukan <ArrowUpCircle size={18} /></>}
                   </Button>
                 </div>
@@ -221,6 +253,17 @@ export default function InspectorWallet() {
           </Card>
         </>
       )}
+      <DialogKodeEmail
+        open={konfirmasi !== null}
+        onOpenChange={(o) => { if (!o) setKonfirmasi(null); }}
+        judul={konfirmasi?.jenis === "rekening" ? "Konfirmasi Ganti Rekening" : "Konfirmasi Pencairan"}
+        email={konfirmasi?.email}
+        keterangan={konfirmasi?.jenis === "rekening"
+          ? `Rekening baru: ${rek.bank_name} ${rek.bank_account_number} a.n. ${rek.bank_account_name}`
+          : `Nominal pencairan: ${rupiah(amount)}${data?.bank ? ` ke ${data.bank.bank_name} ${data.bank.bank_account_number}` : ""}`}
+        onKonfirmasi={(kode) => (konfirmasi?.jenis === "rekening" ? simpanRek(kode) : submitClaim(kode))}
+        onKirimUlang={kirimUlangKode}
+      />
     </InspectorLayout>
   );
 }

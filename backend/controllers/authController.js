@@ -5,6 +5,18 @@ const generateToken = require('../utils/generateToken');
 const { sendEmail, emailTemplate, linkWeb } = require('../utils/sendEmail');
 const { cekPassword } = require('../utils/password');
 const { cekTelepon } = require('../utils/telepon');
+const kodeEmail = require('../utils/kodeEmail');
+
+// Data akun yang dikirim ke browser setelah login berhasil.
+const dataLogin = (user) => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  avatar: user.avatar,
+  phone: user.phone,
+  token: generateToken(user.id, user.role, user.email),
+});
 
 // Google OAuth verifier (fail-safe: kalau library belum diinstall, fitur login
 // Google dinonaktifkan tanpa membuat server crash)
@@ -136,19 +148,76 @@ const loginUser = async (req, res) => {
         });
       }
 
-      res.json({
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        avatar: user.avatar,
-        phone: user.phone,
-        token: generateToken(user.id, user.role, user.email)
-      });
+      // Verifikasi dua langkah (customer & inspektor): perangkat yang belum
+      // diingat wajib memasukkan kode 6 digit yang dikirim ke email.
+      if (kodeEmail.ROLE_WAJIB_2FA.includes(user.role)
+          && !(await kodeEmail.perangkatTepercaya(user.id, req.body.device_token))) {
+        const { kode, challenge } = await kodeEmail.buatKode(user.id, 'login', { pakaiUlang: true });
+        if (kode) await kodeEmail.kirimEmailKode(user, 'login', kode, { req });
+        return res.status(428).json({
+          butuh_otp: true,
+          challenge,
+          email: kodeEmail.samarkanEmail(user.email),
+          berlaku_menit: kodeEmail.BERLAKU_MENIT,
+          message: kode
+            ? `Kode verifikasi telah dikirim ke ${kodeEmail.samarkanEmail(user.email)}.`
+            : `Kode verifikasi sudah dikirim ke ${kodeEmail.samarkanEmail(user.email)}. Periksa email Anda.`,
+        });
+      }
+
+      res.json(dataLogin(user));
     } else {
       res.status(401).json({ message: 'Email atau password salah' });
     }
   } catch (error) {
+    if (error instanceof kodeEmail.KodeError) {
+      return res.status(error.status).json({ message: error.message, ...error.extra });
+    }
+    console.error(error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// @desc    Langkah kedua login: periksa kode dari email
+// @route   POST /api/auth/login/verifikasi
+// @access  Public
+const verifikasiLogin = async (req, res) => {
+  try {
+    const { challenge, kode, ingat_perangkat } = req.body;
+    if (!challenge) return res.status(400).json({ message: 'Sesi verifikasi tidak valid. Silakan login ulang.', sesi_berakhir: true });
+    const hasil = await kodeEmail.cekKode({ challenge, kode });
+    if (hasil.tujuan !== 'login') return res.status(400).json({ message: 'Kode tidak valid.' });
+    const [[user]] = await db.execute('SELECT * FROM users WHERE id = ?', [hasil.userId]);
+    if (!user || !user.is_active) return res.status(401).json({ message: 'Account is deactivated' });
+
+    const balasan = dataLogin(user);
+    if (ingat_perangkat) balasan.device_token = await kodeEmail.ingatPerangkat(user.id, req);
+    res.json(balasan);
+    // Perangkat ini baru lolos verifikasi -> kabari pemilik akun (tidak ditunggu).
+    kodeEmail.peringatanLoginBaru(user, req).catch(() => {});
+  } catch (error) {
+    if (error instanceof kodeEmail.KodeError) {
+      return res.status(error.status).json({ message: error.message, ...error.extra });
+    }
+    console.error(error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// @desc    Kirim ulang kode login
+// @route   POST /api/auth/login/kirim-ulang
+// @access  Public
+const kirimUlangKodeLogin = async (req, res) => {
+  try {
+    const { kode, userId, tujuan } = await kodeEmail.perbaruiKode(req.body.challenge);
+    if (tujuan !== 'login') return res.status(400).json({ message: 'Sesi verifikasi tidak valid.' });
+    const [[user]] = await db.execute('SELECT id, name, email FROM users WHERE id = ?', [userId]);
+    await kodeEmail.kirimEmailKode(user, 'login', kode, { req });
+    res.json({ message: `Kode baru telah dikirim ke ${kodeEmail.samarkanEmail(user.email)}.` });
+  } catch (error) {
+    if (error instanceof kodeEmail.KodeError) {
+      return res.status(error.status).json({ message: error.message, ...error.extra });
+    }
     console.error(error);
     res.status(500).json({ message: 'Server error' });
   }
@@ -232,7 +301,11 @@ const updateUserPassword = async (req, res) => {
       const hashedPassword = await bcrypt.hash(newPassword, salt);
 
       await db.execute('UPDATE users SET password = ? WHERE id = ?', [hashedPassword, userId]);
+      // Semua perangkat yang diingat wajib verifikasi ulang + email peringatan.
+      await kodeEmail.lupakanSemuaPerangkat(userId);
       res.json({ message: 'Password updated successfully' });
+      const [[u]] = await db.execute('SELECT id, name, email FROM users WHERE id = ?', [userId]);
+      kodeEmail.peringatanPasswordDiganti(u, req).catch(() => {});
     } else {
       res.status(401).json({ message: 'Invalid current password' });
     }
@@ -352,7 +425,11 @@ const resetPassword = async (req, res) => {
     // Delete the token
     await db.execute('DELETE FROM password_resets WHERE email = ?', [email]);
 
+    // Semua perangkat yang diingat wajib verifikasi ulang + email peringatan.
+    const [[u]] = await db.execute('SELECT id, name, email FROM users WHERE email = ?', [email]);
+    if (u) await kodeEmail.lupakanSemuaPerangkat(u.id);
     res.json({ message: 'Password has been reset successfully' });
+    if (u) kodeEmail.peringatanPasswordDiganti(u, req, true).catch(() => {});
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: 'Server error' });
@@ -592,5 +669,6 @@ module.exports = {
   registerUser, loginUser, getUserProfile, 
   updateUserProfile, updateUserPassword, getUserById,
   forgotPassword, resetPassword, googleLogin,
-  verifyEmail, resendVerification, facebookLogin
+  verifyEmail, resendVerification, facebookLogin,
+  verifikasiLogin, kirimUlangKodeLogin,
 };

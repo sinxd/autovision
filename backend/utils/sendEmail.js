@@ -123,8 +123,9 @@ const linkWeb = (p) => `${FRONTEND_URL}${p}`;
  * @param {string[]} [o.afterLines] - paragraf setelah kotak rincian/tombol
  * @param {string}  [o.footerNote] - catatan kecil di bawah isi
  * @param {{cid:string,caption?:string}} [o.image] - gambar inline (mis. bukti transfer)
+ * @param {string}  [o.kode]      - kode verifikasi yang ditampilkan besar (mis. kode login 6 digit)
  */
-function emailTemplate({ title, name, lines = [], info, button, afterLines = [], footerNote, image }) {
+function emailTemplate({ title, name, lines = [], info, button, afterLines = [], footerNote, image, kode }) {
   const paragraf = (arr) => arr.map((l) =>
     `<p style="margin:0 0 14px;color:#1f2937;font-size:15px;line-height:1.65;${F}">${l}</p>`).join('');
 
@@ -135,6 +136,15 @@ function emailTemplate({ title, name, lines = [], info, button, afterLines = [],
           <td style="padding:9px 16px;color:#64748b;font-size:13px;width:36%;vertical-align:top;${F}">${label}</td>
           <td style="padding:9px 16px;color:#0f172a;font-size:14px;font-weight:bold;vertical-align:top;${F}">${esc(nilai)}</td>
         </tr>`).join('')}
+      </table>`
+    : '';
+
+  // Kode verifikasi ditampilkan besar dan berjarak agar mudah dibaca dan disalin.
+  const kotakKode = kode
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 22px;">
+        <tr><td style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:16px 28px;">
+          <span style="color:#1d4ed8;font-size:32px;font-weight:900;letter-spacing:10px;font-family:'Courier New',Courier,monospace;">${esc(kode)}</span>
+        </td></tr>
       </table>`
     : '';
 
@@ -180,6 +190,7 @@ function emailTemplate({ title, name, lines = [], info, button, afterLines = [],
         <td style="padding:30px 30px 10px;">
           ${name ? `<p style="margin:0 0 16px;color:#1f2937;font-size:15px;${F}">Halo <b>${name}</b>,</p>` : ''}
           ${paragraf(lines)}
+          ${kotakKode}
           ${kotakInfo}
           ${tombol}
           ${button && button.url && button.showLink
