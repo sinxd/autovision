@@ -15,6 +15,7 @@ import { PotongFotoDialog } from "@/components/shared/PotongFotoDialog";
 import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
 import SyaratPassword from "@/components/shared/SyaratPassword";
 import { Pengaturan2FA } from "@/components/shared/Pengaturan2FA";
+import { PengaturanNotifikasi } from "@/components/shared/PengaturanNotifikasi";
 
 export default function InspectorProfile() {
   const { user, updateUser } = useAuth();
@@ -208,6 +209,9 @@ export default function InspectorProfile() {
         </Card>
 
         <Pengaturan2FA className="shadow-xl shadow-slate-200/50 rounded-3xl overflow-hidden"
+          headerClassName="bg-slate-50/50 border-b p-8" contentClassName="p-8" />
+
+        <PengaturanNotifikasi className="shadow-xl shadow-slate-200/50 rounded-3xl overflow-hidden"
           headerClassName="bg-slate-50/50 border-b p-8" contentClassName="p-8" />
       </div>
       <PotongFotoDialog file={fotoBaru} onBatal={() => setFotoBaru(null)}

@@ -1,6 +1,6 @@
 const db = require('../config/db');
 const midtransClient = require('midtrans-client');
-const { isSandbox } = require('../utils/sandbox');
+const { sandboxUntuk } = require('../utils/sandbox');
 const { sqlBatasBayar, waktuMidtrans } = require('../utils/batasBayar');
 const { sendEmail, emailTemplate, jadwalEmail, rupiahEmail, linkWeb } = require('../utils/sendEmail');
 const { formatTanggalJam } = require('../utils/tanggal');
@@ -358,8 +358,8 @@ const checkPaymentStatus = async (req, res) => {
 // @access  Private (Customer pemilik booking) — hanya saat mode sandbox menyala
 const simulatePayment = async (req, res) => {
   try {
-    if (!(await isSandbox())) {
-      return res.status(403).json({ message: 'Simulasi pembayaran hanya tersedia saat mode sandbox menyala.' });
+    if (!(await sandboxUntuk(req.user.id))) {
+      return res.status(403).json({ message: 'Simulasi pembayaran hanya tersedia untuk akun penguji saat mode sandbox menyala.' });
     }
     const [rows] = await db.execute(
       `SELECT b.id, b.customer_id, b.status, b.payment_status,

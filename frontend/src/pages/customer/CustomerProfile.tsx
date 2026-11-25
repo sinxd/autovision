@@ -14,6 +14,7 @@ import { passwordValid, PESAN_PASSWORD } from "@/lib/password";
 import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
 import SyaratPassword from "@/components/shared/SyaratPassword";
 import { Pengaturan2FA } from "@/components/shared/Pengaturan2FA";
+import { PengaturanNotifikasi } from "@/components/shared/PengaturanNotifikasi";
 import { PotongFotoDialog } from "@/components/shared/PotongFotoDialog";
 
 export default function CustomerProfile() {
@@ -247,6 +248,7 @@ export default function CustomerProfile() {
             </Card>
 
             <Pengaturan2FA className="rounded-2xl overflow-hidden" headerClassName="bg-slate-50/50 border-b" contentClassName="p-8" />
+            <PengaturanNotifikasi className="rounded-2xl overflow-hidden" headerClassName="bg-slate-50/50 border-b" contentClassName="p-8" />
       </div>
       <PotongFotoDialog file={fotoBaru} onBatal={() => setFotoBaru(null)}
         onSelesai={(f) => { setFotoBaru(null); unggahAvatar(f); }} />

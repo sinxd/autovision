@@ -8,6 +8,7 @@ import ScrollToTop from "./components/shared/ScrollToTop";
 import { ConfirmDialogHost } from "./components/shared/ConfirmDialog";
 import { SandboxProvider } from "./context/SandboxContext";
 import { SandboxBadge } from "./components/shared/SandboxBadge";
+import { AjakanNotifikasi } from "./components/shared/AjakanNotifikasi";
 
 // Pages
 import LandingPage from "./pages/public/LandingPage";
@@ -150,6 +151,7 @@ export default function App() {
           <Toaster position="top-right" richColors />
           <ConfirmDialogHost />
           <SandboxBadge />
+          <AjakanNotifikasi />
         </TooltipProvider>
       </NotificationProvider>
       </SandboxProvider>

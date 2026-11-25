@@ -11,6 +11,13 @@
 //     dan mematikan 2FA (26 Nov 2026).
 // Aturan lain (role, kepemilikan, status, jam operasional, dll.) TETAP berlaku.
 //
+// HANYA UNTUK AKUN PENGUJI (26 Nov 2026): kelonggaran di atas hanya berlaku bagi
+// admin dan akun yang dicentang admin sebagai "Akun penguji" (users.is_tester).
+// Booking milik akun penguji disebut "booking uji": aturan per-booking (mulai
+// inspeksi, tenggat penugasan) mengikuti pemilik booking, dan booking uji hanya
+// ditugaskan otomatis ke inspektor penguji. User lain tetap memakai aturan normal
+// dan tidak melihat tanda sandbox sama sekali.
+//
 // Nilainya disimpan di app_settings (setting_key = 'sandbox_mode') dan diubah
 // admin dari Dashboard. Dibaca dengan cache singkat agar tidak menambah kueri
 // pada setiap permintaan.
@@ -42,4 +49,37 @@ async function setSandbox(aktif) {
   return !!aktif;
 }
 
-module.exports = { isSandbox, setSandbox };
+// ── Akun penguji ────────────────────────────────────────────────────────────
+const cachePenguji = new Map();
+async function isPenguji(userId) {
+  if (!userId) return false;
+  const id = Number(userId);
+  const c = cachePenguji.get(id);
+  if (c && Date.now() - c.at < CACHE_MS) return c.value;
+  let value = false;
+  try {
+    const [rows] = await db.execute('SELECT role, is_tester FROM users WHERE id = ?', [id]);
+    value = rows.length > 0 && (rows[0].role === 'admin' || Number(rows[0].is_tester) === 1);
+  } catch (e) {
+    value = false; // gagal baca -> anggap bukan penguji (aman)
+  }
+  cachePenguji.set(id, { value, at: Date.now() });
+  return value;
+}
+const lupakanPenguji = (userId) => cachePenguji.delete(Number(userId));
+
+// Sandbox berlaku bila mode menyala DAN salah satu user yang disebut adalah penguji.
+async function sandboxUntuk(...userIds) {
+  if (!(await isSandbox())) return false;
+  for (const id of userIds) if (await isPenguji(id)) return true;
+  return false;
+}
+
+// Kondisi SQL "booking uji" (pemilik booking adalah akun penguji) untuk alias tabel bookings.
+const SQL_BOOKING_UJI = (a) => `EXISTS (SELECT 1 FROM users pu WHERE pu.id = ${a}.customer_id AND pu.is_tester = 1)`;
+// Kondisi SQL sandbox per booking: false bila mode sandbox mati.
+async function sqlSandboxBooking(a) {
+  return (await isSandbox()) ? SQL_BOOKING_UJI(a) : false;
+}
+
+module.exports = { isSandbox, setSandbox, isPenguji, lupakanPenguji, sandboxUntuk, SQL_BOOKING_UJI, sqlSandboxBooking };

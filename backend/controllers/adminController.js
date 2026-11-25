@@ -435,7 +435,7 @@ const { tugaskanInspektor } = require('../utils/penugasanOtomatis');
 const getAllUsers = async (req, res) => {
   const { role } = req.query;
   try {
-    let query = 'SELECT id, name, email, role, phone, avatar, is_active, created_at, city_id, ' +
+    let query = 'SELECT id, name, email, role, phone, avatar, is_active, is_tester, created_at, city_id, ' +
       '(SELECT c.name FROM cities c WHERE c.id = users.city_id) AS city_name, ' +
       '(SELECT ROUND(AVG(rating),1) FROM inspector_reviews r WHERE r.inspector_id = users.id) AS avg_rating, ' +
       '(SELECT COUNT(*) FROM inspector_reviews r WHERE r.inspector_id = users.id) AS review_count ' +

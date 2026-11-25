@@ -3,7 +3,7 @@ const { sendEmail, emailTemplate, linkWeb } = require('../utils/sendEmail');
 // Estimasi harga jual diisi manual oleh inspektor (perhitungan otomatis dari harga dasar varian sudah dihapus).
 const { logActivity } = require('../utils/activityLog');
 const { creditInspectorEarning } = require('./walletController');
-const { isSandbox } = require('../utils/sandbox');
+const { sandboxUntuk } = require('../utils/sandbox');
 const { simpanDenganNomorBaru } = require('../utils/nomorUrut');
 const { formatTanggal } = require('../utils/tanggal');
 
@@ -77,7 +77,7 @@ const startInspection = async (req, res) => {
     // sudah berstatus in_progress (inspektor sudah menekan "Mulai" pada hari H),
     // pengecekan tanggal dilewati agar pengisian bisa dilanjutkan.
     // Mode sandbox: pemeriksaan tanggal dilewati (uji coba & screenshot).
-    if (booking.scheduled_date && booking.status !== 'in_progress' && !(await isSandbox())) {
+    if (booking.scheduled_date && booking.status !== 'in_progress' && !(await sandboxUntuk(req.user.id, booking.customer_id))) {
       const toDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
       const today = toDay(new Date());
       const sched = toDay(booking.scheduled_date);

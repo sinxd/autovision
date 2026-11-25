@@ -40,6 +40,8 @@ router.get('/inspectors/:id/schedule', adminController.getInspectorSchedule);
 router.put('/bookings/:id', adminController.updateBookingAdmin);
 // Hapus booking beserta inspeksinya — hanya saat mode sandbox menyala
 router.delete('/bookings/:id', sandbox.hapusBookingSandbox);
+// Tandai / lepas akun penguji (kelonggaran mode sandbox hanya untuk akun penguji)
+router.put('/users/:id/penguji', sandbox.aturPenguji);
 router.get('/contact-messages', adminController.getContactMessages);
 router.delete('/contact-messages/:id', adminController.deleteContactMessage);
 

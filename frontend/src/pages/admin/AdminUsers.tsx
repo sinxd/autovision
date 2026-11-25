@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreVertical, UserPlus, Mail, Phone, Loader2, Trash2, Edit, KeyRound, Eye, Star, Users as UsersIcon, ClipboardList, UserX, MapPin } from "lucide-react";
+import { MoreVertical, UserPlus, Mail, Phone, Loader2, Trash2, Edit, KeyRound, Eye, Star, Users as UsersIcon, ClipboardList, UserX, MapPin, FlaskConical } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useState, useEffect } from "react";
 import { 
@@ -104,6 +104,27 @@ export default function AdminUsers() {
         fetchUsers();
     } catch (error) {
         toast.error("Gagal memperbarui status.");
+    }
+  };
+
+  // Akun penguji: hanya akun ini (dan admin) yang mendapat kelonggaran mode sandbox.
+  const penguji = (u: any) => u.is_tester === 1 || u.is_tester === true;
+  const handleTogglePenguji = async (user: any) => {
+    const jadi = !penguji(user);
+    if (jadi) {
+      const ok = await confirmDialog({
+        title: `Jadikan ${user.name} akun penguji?`,
+        description: "Saat mode sandbox menyala, akun ini bisa booking hari ini, simulasi bayar, mulai inspeksi kapan saja, dan login tanpa kode email. Booking milik akun penguji hanya ditugaskan ke inspektor penguji.",
+        confirmText: "Jadikan Penguji",
+      });
+      if (!ok) return;
+    }
+    try {
+        const res = await api.put(`/admin/users/${user.id}/penguji`, { aktif: jadi });
+        toast.success(res.data?.message || "Status akun penguji diperbarui.");
+        fetchUsers();
+    } catch (error: any) {
+        toast.error(error.response?.data?.message || "Gagal mengubah akun penguji.");
     }
   };
 
@@ -262,6 +283,11 @@ export default function AdminUsers() {
           >
               {user.role === 'inspector' ? 'Inspektor' : 'Customer'}
           </Badge>
+          {penguji(user) && (
+            <span className="flex w-fit items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-bold text-amber-700">
+              <FlaskConical size={11} /> Penguji
+            </span>
+          )}
           {/* Pada tab Semua/Customer kolom "Kota Bertugas" disembunyikan, sehingga
               asal kota inspektor ditampilkan ringkas di sini agar tetap terlihat. */}
           {!tampilkanKolomInspektor && user.role === 'inspector' && (
@@ -346,6 +372,9 @@ export default function AdminUsers() {
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleResetPassword(user.id, user.name)}>
                     <KeyRound size={14} className="mr-2" /> Reset Password
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleTogglePenguji(user)}>
+                    <FlaskConical size={14} className="mr-2" /> {penguji(user) ? 'Lepas Akun Penguji' : 'Jadikan Akun Penguji'}
                 </DropdownMenuItem>
                 <DropdownMenuItem className="text-red-600" onClick={() => handleDeleteUser(user.id)}>
                     <Trash2 size={14} className="mr-2" /> Hapus Akun

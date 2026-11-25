@@ -42,6 +42,7 @@ app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/contact', require('./routes/contactRoutes'));
 // Mode sandbox (uji coba): status publik, saklar khusus admin
 app.use('/api/sandbox', require('./routes/sandboxRoutes'));
+app.use('/api/push', require('./routes/pushRoutes'));
 
 // Socket.IO: lihat utils/realtime.js. Pesan dikirim lewat REST lalu
 // diteruskan ke pengirim & penerima melalui event "chat:message".
@@ -92,5 +93,11 @@ server.listen(PORT, async () => {
     require('./utils/penugasanOtomatis').startPenugasanScheduler();
   } catch (e) {
     console.error('Gagal memulai penugasan scheduler:', e.message);
+  }
+  // Notifikasi push browser: teruskan notifikasi & pesan chat baru (utils/pushScheduler.js)
+  try {
+    require('./utils/pushScheduler').startPushScheduler();
+  } catch (e) {
+    console.error('Gagal memulai push scheduler:', e.message);
   }
 });

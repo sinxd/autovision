@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import api from '@/lib/api';
 import { disconnectSocket } from '@/lib/realtime';
+import { lepasPerangkatSaatLogout } from '@/lib/push';
 
 export type UserRole = 'admin' | 'customer' | 'inspector';
 
@@ -138,6 +139,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = () => {
+    lepasPerangkatSaatLogout(user?.token); // notifikasi push akun ini berhenti di perangkat ini
     setUser(null);
     localStorage.removeItem('car_inspector_user');
     disconnectSocket(); // tutup koneksi chat waktu nyata milik akun ini

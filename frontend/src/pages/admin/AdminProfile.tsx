@@ -17,6 +17,7 @@ import { normalisasiTelepon, teleponValid, PESAN_TELEPON } from "@/lib/telepon";
 import SyaratPassword from "@/components/shared/SyaratPassword";
 import { PotongFotoDialog } from "@/components/shared/PotongFotoDialog";
 import { Pengaturan2FA } from "@/components/shared/Pengaturan2FA";
+import { PengaturanNotifikasi } from "@/components/shared/PengaturanNotifikasi";
 
 export default function AdminProfile() {
   const { user, updateUser } = useAuth();
@@ -28,7 +29,7 @@ export default function AdminProfile() {
     try {
       await setSandbox(aktif);
       toast.success(aktif
-        ? "Mode sandbox menyala: booking hari ini, mulai inspeksi kapan saja, simulasi bayar aktif, dan kode email dilewati."
+        ? "Mode sandbox menyala untuk akun penguji: booking hari ini, mulai inspeksi kapan saja, simulasi bayar, dan tanpa kode email."
         : "Mode sandbox dimatikan. Aturan normal berlaku kembali.");
     } catch (e: any) {
       toast.error(e.response?.data?.message || "Gagal mengubah mode sandbox.");
@@ -263,6 +264,7 @@ export default function AdminProfile() {
             </Card>
 
             <Pengaturan2FA />
+            <PengaturanNotifikasi />
 
             {/* Mode Sandbox: untuk uji coba & demo, sengaja tidak ditaruh di dashboard */}
             <Card className={`border-none shadow-sm ${sandbox ? "ring-1 ring-amber-200 bg-amber-50/40" : ""}`}>
@@ -271,16 +273,17 @@ export default function AdminProfile() {
                         <FlaskConical size={18} className={sandbox ? "text-amber-600" : "text-slate-400"} /> Mode Pengujian (Sandbox)
                     </CardTitle>
                     <CardDescription>
-                        Untuk uji coba dan demo: booking bisa untuk hari ini, inspeksi bisa dimulai kapan saja,
-                        customer bisa mensimulasikan pembayaran tanpa Midtrans, dan semua kode verifikasi email
-                        (login 2FA, pencairan dana, ganti rekening) dilewati. Matikan kembali setelah selesai.
+                        Untuk uji coba dan demo, khusus admin dan akun yang ditandai "Akun Penguji" di Manajemen User:
+                        booking bisa untuk hari ini, inspeksi bisa dimulai kapan saja, pembayaran bisa disimulasikan
+                        tanpa Midtrans, dan kode verifikasi email (login 2FA, pencairan dana, ganti rekening) dilewati.
+                        User lain tetap memakai aturan normal dan tidak melihat apa pun. Matikan kembali setelah selesai.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4">
                         <div className="leading-tight">
                             <p className="font-bold text-slate-700">{sandbox ? "Menyala" : "Mati"}</p>
-                            <p className="text-xs text-slate-500">{sandbox ? "Aturan tanggal, pembayaran & kode email dilonggarkan" : "Aturan normal berlaku"}</p>
+                            <p className="text-xs text-slate-500">{sandbox ? "Kelonggaran aktif untuk akun penguji" : "Aturan normal berlaku"}</p>
                         </div>
                         <Switch checked={sandbox} disabled={savingSandbox} onCheckedChange={(v: boolean) => toggleSandbox(v)} />
                     </div>

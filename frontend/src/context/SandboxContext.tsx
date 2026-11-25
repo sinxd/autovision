@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import api from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 
 type SandboxCtx = {
   sandbox: boolean;
@@ -41,6 +42,11 @@ export function SandboxProvider({ children }: { children: ReactNode }) {
     window.addEventListener("focus", onFocus);
     return () => { clearInterval(t); window.removeEventListener("focus", onFocus); };
   }, [refresh]);
+
+  // Status sandbox berbeda per akun (hanya akun penguji yang melihatnya),
+  // jadi dibaca ulang setiap kali user login / logout / berganti akun.
+  const { user } = useAuth();
+  useEffect(() => { refresh(); }, [user?.id, refresh]);
 
   return <Ctx.Provider value={{ sandbox, refresh, setSandbox }}>{children}</Ctx.Provider>;
 }

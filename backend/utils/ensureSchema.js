@@ -385,6 +385,8 @@ async function ensureSchema() {
     // Verifikasi dua langkah: tiap pengguna bisa menyalakan/mematikan di halaman Profil.
     // Bawaan 1 (aktif) untuk akun lama maupun baru.
     await addColumn('users', 'two_factor_enabled', 'two_factor_enabled TINYINT(1) NOT NULL DEFAULT 1');
+    // Akun penguji: satu-satunya yang mendapat kelonggaran mode sandbox (utils/sandbox.js)
+    await addColumn('users', 'is_tester', 'is_tester TINYINT(1) NOT NULL DEFAULT 0');
 
     // Verifikasi dua langkah & kode konfirmasi lewat email (utils/kodeEmail.js).
     // Kode asli tidak disimpan, hanya hash SHA-256-nya.
@@ -421,6 +423,27 @@ async function ensureSchema() {
          CONSTRAINT fk_trusted_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
        )`
     );
+
+    // Notifikasi push browser (Web Push): satu baris per browser/perangkat yang mengizinkan.
+    await db.execute(
+      `CREATE TABLE IF NOT EXISTS push_subscriptions (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         user_id INT NOT NULL,
+         endpoint TEXT NOT NULL,
+         endpoint_hash CHAR(64) NOT NULL,
+         p256dh VARCHAR(255) NOT NULL,
+         auth VARCHAR(255) NOT NULL,
+         user_agent VARCHAR(255) NULL,
+         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         last_used_at DATETIME NULL,
+         UNIQUE KEY uniq_endpoint (endpoint_hash),
+         INDEX idx_user (user_id),
+         CONSTRAINT fk_push_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+       )`
+    );
+    // Penanda notifikasi / pesan chat yang sudah dikirim sebagai push (utils/pushScheduler.js)
+    await addColumn('notifications', 'pushed_at', 'pushed_at DATETIME NULL DEFAULT NULL');
+    await addColumn('chats', 'pushed_at', 'pushed_at DATETIME NULL DEFAULT NULL');
 
     console.log('[schema] ensureSchema selesai.');
   } catch (e) {

@@ -6,7 +6,7 @@ const { sendEmail, emailTemplate, linkWeb } = require('../utils/sendEmail');
 const { cekPassword } = require('../utils/password');
 const { cekTelepon } = require('../utils/telepon');
 const kodeEmail = require('../utils/kodeEmail');
-const { isSandbox } = require('../utils/sandbox');
+const { sandboxUntuk } = require('../utils/sandbox');
 
 // Data akun yang dikirim ke browser setelah login berhasil.
 const dataLogin = (user) => ({
@@ -151,9 +151,9 @@ const loginUser = async (req, res) => {
 
       // Verifikasi dua langkah (bila diaktifkan pengguna di Profil): perangkat yang
       // belum diingat wajib memasukkan kode 6 digit yang dikirim ke email.
-      // Saat mode sandbox menyala, kode dilewati (lihat utils/sandbox.js).
+      // Saat mode sandbox menyala, kode dilewati untuk akun penguji (lihat utils/sandbox.js).
       if (Number(user.two_factor_enabled) === 1
-          && !(await isSandbox())
+          && !(await sandboxUntuk(user.id))
           && !(await kodeEmail.perangkatTepercaya(user.id, req.body.device_token))) {
         const { kode, challenge } = await kodeEmail.buatKode(user.id, 'login', { pakaiUlang: true });
         if (kode) await kodeEmail.kirimEmailKode(user, 'login', kode, { req });

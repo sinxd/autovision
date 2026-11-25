@@ -1,13 +1,22 @@
 const express = require('express');
 const router = express.Router();
 const { protect, authorize } = require('../middleware/auth');
-const { isSandbox, setSandbox } = require('../utils/sandbox');
+const jwt = require('jsonwebtoken');
+const { setSandbox, sandboxUntuk } = require('../utils/sandbox');
 const { logActivity } = require('../utils/activityLog');
 
-// Status mode sandbox. Publik, karena halaman booking tamu (belum login) juga
-// perlu tahu apakah tanggal hari ini boleh dipilih.
+// Id user dari token (bila ada). Rute ini publik, jadi token tidak wajib.
+function idDariToken(req) {
+  const h = req.headers.authorization || '';
+  if (!h.startsWith('Bearer ')) return null;
+  try { return jwt.verify(h.slice(7), process.env.JWT_SECRET).id; } catch { return null; }
+}
+
+// Status mode sandbox UNTUK PEMANGGIL: true hanya bila mode menyala dan pemanggil
+// adalah akun penguji (admin / dicentang admin). Tamu & user lain selalu false,
+// sehingga mereka tidak melihat tanda maupun fitur sandbox.
 router.get('/', async (req, res) => {
-  res.json({ sandbox: await isSandbox() });
+  res.json({ sandbox: await sandboxUntuk(idDariToken(req)) });
 });
 
 // Menyalakan / mematikan mode sandbox (admin saja).
@@ -16,7 +25,7 @@ router.put('/', protect, authorize('admin'), async (req, res) => {
     const aktif = req.body.enabled === true || req.body.enabled === 'true' || req.body.enabled === 1;
     await setSandbox(aktif);
     await logActivity(req.user.id, aktif ? 'Menyalakan Mode Sandbox' : 'Mematikan Mode Sandbox',
-      aktif ? 'Booking hari ini, mulai inspeksi tanpa batas tanggal, dan simulasi bayar diaktifkan.' : 'Aturan normal berlaku kembali.');
+      aktif ? 'Kelonggaran sandbox (booking hari ini, mulai inspeksi kapan saja, simulasi bayar, tanpa kode email) aktif untuk akun penguji.' : 'Aturan normal berlaku kembali.');
     res.json({ sandbox: aktif, message: aktif ? 'Mode sandbox dinyalakan.' : 'Mode sandbox dimatikan.' });
   } catch (e) {
     console.error('[sandbox] toggle:', e.message);

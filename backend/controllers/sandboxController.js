@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const db = require('../config/db');
-const { isSandbox } = require('../utils/sandbox');
+const { isSandbox, lupakanPenguji } = require('../utils/sandbox');
 const { logActivity } = require('../utils/activityLog');
 
 // Alat bantu uji coba yang HANYA berfungsi saat mode sandbox menyala (utils/sandbox.js).
@@ -85,4 +85,29 @@ const hapusBookingSandbox = async (req, res) => {
   res.json({ message: `Booking ${bk.booking_number || `#${id}`} berhasil dihapus.`, foto_terhapus: terhapus });
 };
 
-module.exports = { hapusBookingSandbox };
+// @desc    Tandai / lepas "Akun penguji" (hanya akun penguji yang mendapat kelonggaran
+//          mode sandbox). Admin selalu terhitung penguji, jadi tidak perlu ditandai.
+// @route   PUT /api/admin/users/:id/penguji   { aktif: true|false }
+// @access  Private (Admin)
+const aturPenguji = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const aktif = req.body.aktif === true || req.body.aktif === 'true' || req.body.aktif === 1;
+    const [[u]] = await db.execute('SELECT id, name, role FROM users WHERE id = ?', [id]);
+    if (!u) return res.status(404).json({ message: 'User tidak ditemukan.' });
+    if (u.role === 'admin') return res.status(400).json({ message: 'Admin selalu terhitung akun penguji.' });
+    await db.execute('UPDATE users SET is_tester = ? WHERE id = ?', [aktif ? 1 : 0, id]);
+    lupakanPenguji(id);
+    await logActivity(req.user?.id, aktif ? 'Menandai Akun Penguji' : 'Melepas Akun Penguji',
+      `${u.name} (${u.role}) ${aktif ? 'kini akun penguji' : 'bukan lagi akun penguji'}.`);
+    res.json({
+      is_tester: aktif ? 1 : 0,
+      message: aktif ? `${u.name} sekarang akun penguji.` : `${u.name} bukan lagi akun penguji.`,
+    });
+  } catch (e) {
+    console.error('[sandbox] atur penguji:', e.message);
+    res.status(500).json({ message: 'Gagal mengubah status akun penguji.' });
+  }
+};
+
+module.exports = { hapusBookingSandbox, aturPenguji };

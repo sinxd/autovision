@@ -2,7 +2,7 @@ const db = require('../config/db');
 const { sendEmail, emailTemplate, jadwalEmail, linkWeb } = require('./sendEmail');
 const { formatTanggalJam } = require('./tanggal');
 const { logActivity } = require('./activityLog');
-const { isSandbox } = require('./sandbox');
+const { sqlSandboxBooking } = require('./sandbox');
 const emailAdmin = require('./emailAdmin');
 
 let sapaanInspektor = async () => {};
@@ -22,7 +22,10 @@ try { ({ sapaanInspektor } = require('./autoChat')); } catch (e) { /* chat otoma
 //     -> booking ditandai "Perlu jadwal ulang"; admin mengusulkan jadwal baru
 //        dan customer boleh membatalkan dengan pengembalian dana penuh.
 // Dalam mode sandbox (booking boleh untuk hari yang sama) aturan 3 dan 4
-// tidak dipakai; yang berlaku hanya batas 24 jam.
+// tidak dipakai untuk BOOKING UJI (milik akun penguji); yang berlaku hanya
+// batas 24 jam. Booking uji juga hanya ditugaskan ke inspektor penguji.
+// Parameter `sandbox` pada fungsi di bawah: false (aturan normal), true
+// (aturan sandbox), atau kondisi SQL per booking (lihat sqlSandboxBooking).
 // Semua waktu dihitung database (NOW()) sehingga tidak bergantung zona waktu server.
 // ─────────────────────────────────────────────────────────────────────────────
 const BATAS_JAM = 24;
@@ -42,13 +45,24 @@ const MENUNGGU_RESPONS = (a) =>
   `${a}.status IN ('pending', 'confirmed') AND ${a}.payment_status = 'paid'
    AND ${a}.inspector_id IS NOT NULL AND ${a}.inspector_accepted = 0`;
 // Tenggat admin menugaskan & tenggat inspektor merespons
-const tenggatTugas = (a, sandbox) => sandbox
-  ? `(${a}.assign_wait_since + INTERVAL ${BATAS_JAM} HOUR)`
-  : `LEAST(${a}.assign_wait_since + INTERVAL ${BATAS_JAM} HOUR, ${JADWAL(a)} - INTERVAL ${ADMIN_SEBELUM_JADWAL_JAM} HOUR)`;
-const tenggatRespons = (a, sandbox) => sandbox
-  ? `(${a}.assigned_at + INTERVAL ${BATAS_JAM} HOUR)`
-  : `GREATEST(LEAST(${a}.assigned_at + INTERVAL ${BATAS_JAM} HOUR, ${BATAS_AKHIR(a)}),
-              ${a}.assigned_at + INTERVAL ${MINIMAL_RESPONS_JAM} HOUR)`;
+const pilihSandbox = (sandbox, versiSandbox, versiNormal) => {
+  if (sandbox === true) return versiSandbox;
+  if (!sandbox) return versiNormal;
+  return `IF(${sandbox}, ${versiSandbox}, ${versiNormal})`;
+};
+const tenggatTugas = (a, sandbox) => pilihSandbox(sandbox,
+  `(${a}.assign_wait_since + INTERVAL ${BATAS_JAM} HOUR)`,
+  `LEAST(${a}.assign_wait_since + INTERVAL ${BATAS_JAM} HOUR, ${JADWAL(a)} - INTERVAL ${ADMIN_SEBELUM_JADWAL_JAM} HOUR)`);
+const tenggatRespons = (a, sandbox) => pilihSandbox(sandbox,
+  `(${a}.assigned_at + INTERVAL ${BATAS_JAM} HOUR)`,
+  `GREATEST(LEAST(${a}.assigned_at + INTERVAL ${BATAS_JAM} HOUR, ${BATAS_AKHIR(a)}),
+              ${a}.assigned_at + INTERVAL ${MINIMAL_RESPONS_JAM} HOUR)`);
+// Syarat "sebelum batas akhir" yang tidak berlaku bagi booking sandbox
+const sebelumBatasAkhir = (a, sandbox) => {
+  if (sandbox === true) return '';
+  if (!sandbox) return `AND NOW() < ${BATAS_AKHIR(a)}`;
+  return `AND ((${sandbox}) OR NOW() < ${BATAS_AKHIR(a)})`;
+};
 
 // Kolom tambahan untuk daftar/detail booking: sisa detik sampai tenggat (negatif = lewat).
 const sqlSisaPenugasan = (a, sandbox) => `
@@ -94,8 +108,12 @@ async function cariInspektor(bk) {
             (SELECT COUNT(*) FROM bookings x WHERE x.inspector_id = u.id AND x.scheduled_date >= CURDATE()
                AND x.status NOT IN ('cancelled', 'completed')) AS tugas_aktif
        FROM users u
-      WHERE u.role = 'inspector' AND u.is_active = 1 AND u.city_id = ?`,
-    [bk.city_id]
+      WHERE u.role = 'inspector' AND u.is_active = 1 AND u.city_id = ?
+        -- booking uji (milik akun penguji) hanya untuk inspektor penguji
+        AND (u.is_tester = 1 OR NOT EXISTS (
+              SELECT 1 FROM bookings bb JOIN users pc ON pc.id = bb.customer_id
+               WHERE bb.id = ? AND pc.is_tester = 1))`,
+    [bk.city_id, bk.id]
   );
   const ditolak = new Set(penolakDari(bk.rejected_by));
   const menit = keMenit(bk.scheduled_time);
@@ -121,7 +139,7 @@ async function cariInspektor(bk) {
  * maupun penugasan otomatis.
  */
 async function beriTahuTugasBaru(bookingId, inspectorId, { otomatis = false } = {}) {
-  const sandbox = await isSandbox();
+  const sandbox = await sqlSandboxBooking('b');
   const [[bk]] = await db.execute(
     `SELECT b.booking_number, b.scheduled_date, b.scheduled_time, b.address, c.name AS city_name,
             ins.name, ins.email,
@@ -259,20 +277,21 @@ async function lepasInspektor(bk, setLain, paramsLain = []) {
 
 async function runPenugasanCheck() {
   try {
-    const sandbox = await isSandbox();
+    const sandbox = await sqlSandboxBooking('b');
 
     // 0. Catat sejak kapan booking menunggu (mis. pembayaran baru lunas / data lama)
     await db.execute(`UPDATE bookings b SET b.assign_wait_since = NOW() WHERE ${MENUNGGU_TUGAS('b')} AND b.assign_wait_since IS NULL`);
     await db.execute(`UPDATE bookings b SET b.assigned_at = NOW() WHERE ${MENUNGGU_RESPONS('b')} AND b.assigned_at IS NULL`);
 
     // 1. Jadwal tinggal 3 jam dan belum ada inspektor yang menerima -> perlu jadwal ulang
-    if (!sandbox) {
+    {
       const [dekat] = await db.execute(
         `SELECT b.id, b.booking_number, b.customer_id, b.inspector_id, b.rejected_by, b.scheduled_date, b.scheduled_time,
                 cu.name AS customer_name, cu.email AS customer_email
            FROM bookings b JOIN users cu ON cu.id = b.customer_id
           WHERE NOW() >= ${BATAS_AKHIR('b')}
-            AND ((${MENUNGGU_TUGAS('b')}) OR ((${MENUNGGU_RESPONS('b')}) AND NOW() >= ${tenggatRespons('b', false)}))`
+            AND ((${MENUNGGU_TUGAS('b')}) OR ((${MENUNGGU_RESPONS('b')}) AND NOW() >= ${tenggatRespons('b', false)}))
+            ${sandbox ? `AND NOT (${sandbox})` : ''}`
       );
       for (const bk of dekat) {
         const lepas = await lepasInspektor(bk,
@@ -343,7 +362,7 @@ async function runPenugasanCheck() {
               b.inspector_id, u.name AS inspector_name
          FROM bookings b LEFT JOIN users u ON u.id = b.inspector_id
         WHERE ${MENUNGGU_RESPONS('b')} AND NOW() >= ${tenggatRespons('b', sandbox)}
-          ${sandbox ? '' : `AND NOW() < ${BATAS_AKHIR('b')}`}`
+          ${sebelumBatasAkhir('b', sandbox)}`
     );
     for (const bk of diam) {
       const penolak = await lepasInspektor(bk, "status = 'pending', assign_wait_since = NOW()");
@@ -361,7 +380,7 @@ async function runPenugasanCheck() {
       `SELECT b.id, b.booking_number, b.city_id, b.scheduled_date, b.scheduled_time, b.rejected_by
          FROM bookings b
         WHERE ${MENUNGGU_TUGAS('b')} AND NOW() >= ${tenggatTugas('b', sandbox)}
-          ${sandbox ? '' : `AND NOW() < ${BATAS_AKHIR('b')}`}`
+          ${sebelumBatasAkhir('b', sandbox)}`
     );
     for (const bk of belum) {
       await tugaskanOtomatis(bk, 'Admin belum menugaskan inspektor dalam batas waktu.');

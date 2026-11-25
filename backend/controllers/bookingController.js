@@ -1,7 +1,7 @@
 const db = require('../config/db');
 const { sendEmail, emailTemplate, jadwalEmail, rupiahEmail, linkWeb } = require('../utils/sendEmail');
 const { hitungKebijakanRefund, buatRefundUntukPembatalan } = require('./refundController');
-const { isSandbox } = require('../utils/sandbox');
+const { sandboxUntuk, sqlSandboxBooking } = require('../utils/sandbox');
 const { simpanDenganNomorBaru } = require('../utils/nomorUrut');
 const { formatTanggal } = require('../utils/tanggal');
 const { cekTelepon } = require('../utils/telepon');
@@ -45,8 +45,8 @@ const createBooking = async (req, res) => {
       return res.status(400).json({ message: 'Format tanggal inspeksi tidak valid.' });
     }
     const selisihHari = Math.round((tglPilih - hariIni) / 86400000);
-    // Mode sandbox: booking boleh untuk HARI INI (uji coba & screenshot).
-    const minHari = (await isSandbox()) ? 0 : 1;
+    // Mode sandbox (akun penguji saja): booking boleh untuk HARI INI (uji coba & screenshot).
+    const minHari = (await sandboxUntuk(req.user?.id)) ? 0 : 1;
     if (selisihHari < minHari) {
       return res.status(400).json({
         message: minHari === 0 ? 'Tanggal inspeksi tidak boleh di masa lalu.' : 'Tanggal inspeksi paling cepat adalah besok.'
@@ -245,7 +245,7 @@ const tanpaTunggu = (p) => p.catch((e) => console.error('[email kabar]', e.messa
 // @access  Private
 const getBookings = async (req, res) => {
   try {
-    const sandbox = await isSandbox();
+    const sandbox = await sqlSandboxBooking('b');
     let query = `
       SELECT b.*,
              -- Plat nomor: hasil pencatatan inspektor (sesuai STNK) bila sudah diisi,
@@ -313,7 +313,7 @@ const getBookingById = async (req, res) => {
               (SELECT x.exterior_color FROM inspections x WHERE x.booking_id = b.id) AS report_color,
               (SELECT TIMESTAMPDIFF(SECOND, NOW(), x.deadline_at) FROM inspections x WHERE x.booking_id = b.id) AS sisa_detik_laporan,
               (SELECT x.submitted_late FROM inspections x WHERE x.booking_id = b.id) AS laporan_terlambat,
-              ${sqlSisaPenugasan('b', await isSandbox())},
+              ${sqlSisaPenugasan('b', await sqlSandboxBooking('b'))},
               ${sqlBatasBayar('b')} AS payment_deadline
        FROM bookings b
        JOIN users u ON b.customer_id = u.id
@@ -769,7 +769,7 @@ const startInspection = async (req, res) => {
     }
     // #33 Hanya boleh mulai TEPAT pada tanggal jadwal (dilewati saat mode sandbox).
     if (bk.scheduled_date && bk.status !== 'in_progress' && bk.status !== 'pending_review' && bk.status !== 'completed'
-        && !(await isSandbox())) {
+        && !(await sandboxUntuk(req.user.id, bk.customer_id))) {
       const toDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
       const diffDays = Math.round((toDay(bk.scheduled_date) - toDay(new Date())) / 86400000);
       if (diffDays > 0) {
