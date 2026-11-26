@@ -3,7 +3,7 @@ import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { DataTable } from "@/components/shared/DataTable";
 import { Button } from "@/components/ui/button";
-import { Plus, Edit2, Trash2, ChevronDown, ChevronUp, Loader2, Settings2, Calendar, ArrowLeft, Search } from "lucide-react";
+import { Plus, Edit2, Trash2, Loader2, Settings2, Calendar, ArrowLeft, Search } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { 
@@ -40,8 +40,6 @@ export default function AdminCarModels() {
   const [selectedBrand, setSelectedBrand] = useState<string>(brandId || 'all');
   const [isLoading, setIsLoading] = useState(true);
   
-  const [expandedModel, setExpandedModel] = useState<string | null>(null);
-  const [variants, setVariants] = useState<any[]>([]);
 
   const [categories, setCategories] = useState<any[]>([]);
   const [modelSearch, setModelSearch] = useState('');
@@ -52,7 +50,6 @@ export default function AdminCarModels() {
 
   // Modals
   const [modelModal, setModelModal] = useState({ open: false, data: null as any });
-  const [variantModal, setVariantModal] = useState({ open: false, modelId: '', data: null as any });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fetchData = async () => {
@@ -87,16 +84,8 @@ export default function AdminCarModels() {
     fetchData();
   }, [selectedBrand]);
 
-  const fetchVariants = async (modelId: string) => {
-    try {
-        const res = await api.get(`/master/models/${modelId}/variants`);
-        setVariants(res.data);
-    } catch (error) { toast.error("Gagal memuat varian."); }
-  };
-
-  useEffect(() => {
-    if (expandedModel) fetchVariants(expandedModel);
-  }, [expandedModel]);
+  // Daftar Varian dihapus dari halaman ini (26 Nov 2026): tipe/varian kendaraan
+  // diketik bebas oleh inspektor di form inspeksi, sehingga data varian tidak dipakai.
 
   const handleModelSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,29 +104,13 @@ export default function AdminCarModels() {
     finally { setIsSubmitting(false); }
   };
 
-  const handleVariantSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    const formData = new FormData(e.target as HTMLFormElement);
-    const name = formData.get('name');
-    try {
-        if (variantModal.data) await api.put(`/master/variants/${variantModal.data.id}`, { name });
-        else await api.post('/master/variants', { name, model_id: variantModal.modelId });
-        toast.success("Varian berhasil disimpan.");
-        setVariantModal({ ...variantModal, open: false });
-        fetchVariants(variantModal.modelId);
-    } catch (error) { toast.error("Gagal menyimpan varian."); }
-    finally { setIsSubmitting(false); }
-  };
-
-  const deleteItem = async (type: string, id: string, parentId: string) => {
+  const deleteItem = async (type: string, id: string) => {
     const ok = await confirmDialog({ title: "Hapus Data", description: `Hapus ${type} ini? Tindakan ini tidak bisa dibatalkan.`, confirmText: "Hapus", destructive: true });
     if (!ok) return;
     try {
         await api.delete(`/master/${type}s/${id}`);
         toast.success(`${type} berhasil dihapus.`);
         if (type === 'model') fetchData();
-        if (type === 'variant') fetchVariants(parentId);
     } catch (error) { toast.error("Gagal menghapus."); }
   };
 
@@ -146,8 +119,8 @@ export default function AdminCarModels() {
   return (
     <AdminLayout>
       <PageHeader 
-        title="Manajemen Model & Varian" 
-        subtitle={`Mengelola data model dan varian untuk merk: ${activeBrandName}`}
+        title="Manajemen Model" 
+        subtitle={`Mengelola data model untuk merk: ${activeBrandName}`}
         actions={
             <div className="flex gap-2">
                 <Link to="/admin/cars">
@@ -188,7 +161,7 @@ export default function AdminCarModels() {
           <div className="bg-blue-50 border border-blue-100 p-10 rounded-2xl text-center">
               <Settings2 size={48} className="mx-auto text-blue-300 mb-4" />
               <h3 className="text-lg font-bold text-blue-900">Pilih Merk Terlebih Dahulu</h3>
-              <p className="text-blue-600">Silakan pilih merk kendaraan untuk melihat dan mengelola model serta variannya.</p>
+              <p className="text-blue-600">Silakan pilih merk kendaraan untuk melihat dan mengelola modelnya.</p>
           </div>
       ) : (
           <div className="space-y-4">
@@ -206,20 +179,13 @@ export default function AdminCarModels() {
                       <Table>
                           <TableHeader>
                               <TableRow className="bg-slate-50">
-                                  <TableHead className="w-10"></TableHead>
                                   <TableHead className="font-bold">Nama Model</TableHead>
                                   <TableHead className="text-right font-bold">Aksi</TableHead>
                               </TableRow>
                           </TableHeader>
                           <TableBody>
                               {models.filter(model => model.name.toLowerCase().includes(modelSearch.toLowerCase())).map(model => (
-                                  <>
                                       <TableRow key={model.id}>
-                                          <TableCell>
-                                              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setExpandedModel(expandedModel === model.id.toString() ? null : model.id.toString())}>
-                                                  {expandedModel === model.id.toString() ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                                              </Button>
-                                          </TableCell>
                                           <TableCell className="font-bold text-slate-900 whitespace-normal">
                                               {model.name}
                                               {(() => {
@@ -237,37 +203,13 @@ export default function AdminCarModels() {
                                           </TableCell>
                                           <TableCell className="text-right flex justify-end gap-1">
                                               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setModelModal({ open: true, data: model })}><Edit2 size={14} /></Button>
-                                              <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500" onClick={() => deleteItem('model', model.id, selectedBrand)}><Trash2 size={14} /></Button>
+                                              <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500" onClick={() => deleteItem('model', model.id)}><Trash2 size={14} /></Button>
                                           </TableCell>
                                       </TableRow>
-                                      {expandedModel === model.id.toString() && (
-                                          <TableRow className="bg-slate-50/50">
-                                              <TableCell colSpan={3} className="p-6">
-                                                  <div className="flex justify-between items-center mb-4">
-                                                      <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500">Daftar Varian {model.name}</h4>
-                                                      <Button size="xs" onClick={() => setVariantModal({ open: true, modelId: model.id.toString(), data: null })}>+ Tambah Varian</Button>
-                                                  </div>
-                                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                      {variants.map(v => (
-                                                          <div key={v.id} className="bg-white border rounded-lg p-3 shadow-sm">
-                                                              <div className="flex justify-between items-center">
-                                                                  <span className="font-bold text-slate-800">{v.name}</span>
-                                                                  <div className="flex gap-1">
-                                                                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setVariantModal({ open: true, modelId: model.id.toString(), data: v })}><Edit2 size={12} /></Button>
-                                                                      <Button variant="ghost" size="icon" className="h-6 w-6 text-red-400" onClick={() => deleteItem('variant', v.id, model.id.toString())}><Trash2 size={12} /></Button>
-                                                                  </div>
-                                                              </div>
-                                                          </div>
-                                                      ))}
-                                                  </div>
-                                              </TableCell>
-                                          </TableRow>
-                                      )}
-                                  </>
                               ))}
                               {models.length === 0 && (
                                   <TableRow>
-                                      <TableCell colSpan={3} className="text-center py-10 text-slate-400">Belum ada model untuk merk ini.</TableCell>
+                                      <TableCell colSpan={2} className="text-center py-10 text-slate-400">Belum ada model untuk merk ini.</TableCell>
                                   </TableRow>
                               )}
                           </TableBody>
@@ -312,18 +254,6 @@ export default function AdminCarModels() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={variantModal.open} onOpenChange={o => setVariantModal({ ...variantModal, open: o })}>
-        <DialogContent>
-            <DialogHeader><DialogTitle>{variantModal.data ? 'Edit Varian' : 'Tambah Varian Baru'}</DialogTitle></DialogHeader>
-            <form onSubmit={handleVariantSubmit} className="space-y-4 py-4">
-                <div className="space-y-2">
-                    <Label>Nama Varian</Label>
-                    <Input name="name" defaultValue={variantModal.data?.name} placeholder="Contoh: 1.5 G MT" required />
-                </div>
-                <DialogFooter><Button type="submit" disabled={isSubmitting}>Simpan</Button></DialogFooter>
-            </form>
-        </DialogContent>
-      </Dialog>
 
     </AdminLayout>
   );
