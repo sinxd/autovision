@@ -287,6 +287,12 @@ const deleteVariant = async (req, res) => {
 };
 
 // --- Workshops (Bengkel Rekomendasi) ---
+// Bengkel bisa diisi manual atau dipilih dari Google Maps (kolom place_id).
+// Data bengkel Google (nama, alamat, telepon, rating) diambil langsung dari
+// Google Places API saat ditampilkan; lihat utils/googlePlaces.js.
+const places = require('../utils/googlePlaces');
+const urutBengkel = (a, b) =>
+  (Number(b.rating) || 0) - (Number(a.rating) || 0) || String(a.name || '').localeCompare(String(b.name || ''), 'id');
 
 // Public: daftar bengkel aktif, bisa difilter ?city_id= & ?vehicle_type=
 const getWorkshops = async (req, res) => {
@@ -304,7 +310,9 @@ const getWorkshops = async (req, res) => {
     }
     sql += ' ORDER BY w.rating DESC, w.name ASC';
     const [rows] = await db.execute(sql, params);
-    res.json(rows);
+    const lengkap = await places.lengkapiBengkel(rows);
+    // Bengkel Google yang sudah tutup permanen tidak ditawarkan ke customer
+    res.json(lengkap.filter((w) => !w.closed_permanently).sort(urutBengkel));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -318,14 +326,54 @@ const getAllWorkshops = async (req, res) => {
        FROM workshops w LEFT JOIN cities c ON w.city_id = c.id 
        ORDER BY w.created_at DESC`
     );
-    res.json(rows);
+    res.json(await places.lengkapiBengkel(rows));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
 
+// Admin: cari bengkel di Google Maps, ?q=bengkel mobil&city_id=3
+const cariBengkelGoogle = async (req, res) => {
+  if (!places.placesAktif()) {
+    return res.status(503).json({ message: 'Pencarian Google Maps belum aktif: GOOGLE_PLACES_API_KEY belum diisi di server.' });
+  }
+  const q = String(req.query.q || '').trim();
+  if (q.length < 3) return res.status(400).json({ message: 'Kata kunci minimal 3 huruf.' });
+  try {
+    let kota = '';
+    if (req.query.city_id) {
+      const [[c]] = await db.execute('SELECT name FROM cities WHERE id = ?', [req.query.city_id]);
+      kota = c?.name || '';
+    }
+    const teks = kota && !q.toLowerCase().includes(kota.toLowerCase()) ? `${q} ${kota}` : q;
+    const hasil = await places.cariTempat(teks);
+    const [ada] = await db.execute('SELECT place_id FROM workshops WHERE place_id IS NOT NULL');
+    const sudah = new Set(ada.map((r) => r.place_id));
+    res.json(hasil.map((h) => ({ ...h, sudah_ada: sudah.has(h.place_id) })));
+  } catch (error) {
+    res.status(error.status || 500).json({ message: `Pencarian Google Maps gagal: ${error.message}` });
+  }
+};
+
 const createWorkshop = async (req, res) => {
-  const { name, city_id, address, phone, specialization, vehicle_type, rating } = req.body;
+  const { name, city_id, address, phone, specialization, vehicle_type, rating, place_id } = req.body;
+  // Bengkel dari Google Maps: simpan place ID saja (lihat utils/googlePlaces.js)
+  if (place_id) {
+    if (!city_id) return res.status(400).json({ message: 'Pilih kota bengkel.' });
+    try {
+      const [[dobel]] = await db.execute('SELECT id FROM workshops WHERE place_id = ?', [place_id]);
+      if (dobel) return res.status(409).json({ message: 'Bengkel ini sudah ada di daftar.' });
+      await places.detailTempat(String(place_id)); // memastikan place ID valid
+      const [result] = await db.execute(
+        `INSERT INTO workshops (name, city_id, address, phone, specialization, vehicle_type, rating, place_id)
+         VALUES ('', ?, NULL, NULL, ?, ?, NULL, ?)`,
+        [Number(city_id), specialization || null, vehicle_type || 'semua', String(place_id)]
+      );
+      return res.status(201).json({ id: result.insertId, message: 'Bengkel dari Google Maps ditambahkan' });
+    } catch (error) {
+      return res.status(error.status || 500).json({ message: error.message });
+    }
+  }
   if (!name) return res.status(400).json({ message: 'Nama bengkel wajib diisi' });
   try {
     const [result] = await db.execute(
@@ -350,6 +398,17 @@ const createWorkshop = async (req, res) => {
 const updateWorkshop = async (req, res) => {
   const { name, city_id, address, phone, specialization, vehicle_type, rating } = req.body;
   try {
+    // Bengkel Google: nama/alamat/telepon/rating mengikuti Google, yang bisa diubah
+    // hanya kota, jenis kendaraan, dan spesialisasi.
+    const [[w]] = await db.execute('SELECT place_id FROM workshops WHERE id = ?', [req.params.id]);
+    if (!w) return res.status(404).json({ message: 'Bengkel tidak ditemukan' });
+    if (w.place_id) {
+      await db.execute(
+        'UPDATE workshops SET city_id = ?, specialization = ?, vehicle_type = ? WHERE id = ?',
+        [city_id ? Number(city_id) : null, specialization || null, vehicle_type || 'semua', req.params.id]
+      );
+      return res.json({ message: 'Bengkel diperbarui' });
+    }
     await db.execute(
       `UPDATE workshops SET name = ?, city_id = ?, address = ?, phone = ?, 
        specialization = ?, vehicle_type = ?, rating = ? WHERE id = ?`,
@@ -483,6 +542,7 @@ module.exports = {
   deleteVariant,
   getWorkshops,
   getAllWorkshops,
+  cariBengkelGoogle,
   createWorkshop,
   updateWorkshop,
   toggleWorkshopStatus,

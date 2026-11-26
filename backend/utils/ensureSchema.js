@@ -445,6 +445,11 @@ async function ensureSchema() {
     await addColumn('notifications', 'pushed_at', 'pushed_at DATETIME NULL DEFAULT NULL');
     await addColumn('chats', 'pushed_at', 'pushed_at DATETIME NULL DEFAULT NULL');
 
+    // Bengkel dari Google Maps: hanya place ID yang disimpan (ketentuan Google);
+    // nama, alamat, telepon, dan rating diambil langsung saat ditampilkan.
+    await addColumn('workshops', 'place_id', 'place_id VARCHAR(255) NULL DEFAULT NULL');
+    await addUniqueIndex('workshops', 'uniq_workshop_place', 'place_id');
+
     console.log('[schema] ensureSchema selesai.');
   } catch (e) {
     console.error('[schema] ensureSchema gagal:', e.message);

@@ -3,7 +3,7 @@ import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { DataTable } from "@/components/shared/DataTable";
 import { Button } from "@/components/ui/button";
-import { Plus, Edit2, Trash2, Wrench, Loader2, Phone, XCircle } from "lucide-react";
+import { Plus, Edit2, Trash2, Wrench, Loader2, Phone, XCircle, MapPin, Search, Star, ExternalLink, Check } from "lucide-react";
 import { JudulMenu } from "@/components/shared/JudulMenu";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,11 @@ import {
 
 const emptyForm = { name: '', city_id: '', address: '', phone: '', specialization: '', vehicle_type: 'semua' };
 
+// Rating Google: "4,6 (128 ulasan)"
+const teksRating = (w: any) => w.rating != null
+  ? `${Number(w.rating).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${w.rating_count != null ? ` (${Number(w.rating_count).toLocaleString('id-ID')} ulasan)` : ''}`
+  : null;
+
 export default function AdminWorkshops() {
   const [workshops, setWorkshops] = useState<any[]>([]);
   const [cities, setCities] = useState<any[]>([]);
@@ -37,6 +42,50 @@ export default function AdminWorkshops() {
   const [jenisFilter, setJenisFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [urut, setUrut] = useState("default");
+
+  // Tambah bengkel dari Google Maps (data diambil langsung dari Google, yang disimpan hanya place ID)
+  const [gOpen, setGOpen] = useState(false);
+  const [gKota, setGKota] = useState("");
+  const [gJenis, setGJenis] = useState("semua");
+  const [gSpes, setGSpes] = useState("");
+  const [gKata, setGKata] = useState("bengkel mobil");
+  const [gHasil, setGHasil] = useState<any[] | null>(null);
+  const [gMencari, setGMencari] = useState(false);
+  const [gMenambah, setGMenambah] = useState<string | null>(null);
+
+  const bukaGoogle = () => {
+    if (!gKota) setGKota(String(cities.find((c: any) => c.is_active)?.id || cities[0]?.id || ""));
+    setGHasil(null);
+    setGOpen(true);
+  };
+
+  const cariGoogle = async (e?: { preventDefault: () => void }) => {
+    e?.preventDefault();
+    if (!gKota) { toast.error("Pilih kota dulu."); return; }
+    setGMencari(true);
+    try {
+      const res = await api.get('/master/workshops/google', { params: { q: gKata, city_id: gKota } });
+      setGHasil(Array.isArray(res.data) ? res.data : []);
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Pencarian Google Maps gagal.");
+    } finally {
+      setGMencari(false);
+    }
+  };
+
+  const tambahDariGoogle = async (h: any) => {
+    setGMenambah(h.place_id);
+    try {
+      await api.post('/master/workshops', { place_id: h.place_id, city_id: gKota, vehicle_type: gJenis, specialization: gSpes });
+      toast.success(`${h.nama} ditambahkan.`);
+      setGHasil((prev) => (prev || []).map((x) => x.place_id === h.place_id ? { ...x, sudah_ada: true } : x));
+      fetchData();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Gagal menambahkan bengkel.");
+    } finally {
+      setGMenambah(null);
+    }
+  };
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -162,8 +211,20 @@ export default function AdminWorkshops() {
         <div className="flex items-center gap-3">
           <div className="bg-blue-50 p-2 rounded-lg text-blue-600"><Wrench size={18} /></div>
           <div className="min-w-0">
-            <p className="font-bold text-slate-900">{w.name}</p>
+            <p className={`font-bold ${w.google_error ? 'text-red-600' : 'text-slate-900'}`}>{w.name}</p>
             <p className="text-xs text-slate-400 truncate max-w-[16rem]">{w.address || '-'}</p>
+            {w.sumber === 'google' && (
+              <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">Google Maps</span>
+                {w.closed_permanently && <span className="font-semibold text-red-600">Tutup permanen (tidak tampil ke customer)</span>}
+                {teksRating(w) && (
+                  <span className="flex items-center gap-0.5 text-amber-600"><Star size={11} className="fill-amber-400 text-amber-400" />{teksRating(w)}</span>
+                )}
+                <a href={w.maps_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-0.5 text-blue-600 hover:underline">
+                  Buka <ExternalLink size={10} />
+                </a>
+              </p>
+            )}
           </div>
         </div>
       )
@@ -245,8 +306,11 @@ export default function AdminWorkshops() {
                 <XCircle size={16} /> Hapus Filter
               </Button>
             )}
+            <Button variant="outline" className="bg-white gap-2" onClick={bukaGoogle}>
+              <MapPin size={16} /> Cari di Google Maps
+            </Button>
             <Button className="bg-blue-600" onClick={() => handleOpenModal()}>
-              <Plus size={18} className="mr-2" /> Tambah Bengkel
+              <Plus size={18} className="mr-2" /> Tambah Manual
             </Button>
           </>
         }
@@ -270,10 +334,20 @@ export default function AdminWorkshops() {
             <DialogTitle>{editing ? 'Edit Bengkel' : 'Tambah Bengkel Baru'}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4 py-4">
+            {editing?.sumber === 'google' ? (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+                <p className="font-bold text-slate-900">{editing.name}</p>
+                <p className="text-xs text-slate-500">{editing.address || '-'}</p>
+                <p className="mt-2 text-[11px] text-slate-500">
+                  Nama, alamat, telepon, dan rating mengikuti Google Maps. Yang bisa diubah di sini hanya kota, jenis kendaraan, dan spesialisasi.
+                </p>
+              </div>
+            ) : (
             <div className="space-y-2">
               <Label>Nama Bengkel</Label>
               <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="Contoh: Bengkel Auto Prima" required />
             </div>
+            )}
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Kota</Label>
@@ -304,16 +378,20 @@ export default function AdminWorkshops() {
                 </Select>
               </div>
             </div>
+            {editing?.sumber !== 'google' && (
             <div className="space-y-2">
               <Label>Alamat</Label>
               <Input value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} placeholder="Jl. ..." />
             </div>
+            )}
             <div className="grid grid-cols-3 gap-4">
+              {editing?.sumber !== 'google' && (
               <div className="space-y-2 col-span-1">
                 <Label>Telepon</Label>
                 <Input value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} placeholder="031-..." />
               </div>
-              <div className="space-y-2 col-span-1">
+              )}
+              <div className={`space-y-2 ${editing?.sumber === 'google' ? 'col-span-3' : 'col-span-1'}`}>
                 <Label>Spesialisasi</Label>
                 <Input value={formData.specialization} onChange={e => setFormData({ ...formData, specialization: e.target.value })} placeholder="Mesin / Kelistrikan / AC / Kaki-kaki / Body Repair" />
                 <p className="text-[11px] text-slate-400">
@@ -330,6 +408,92 @@ export default function AdminWorkshops() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Cari & tambah bengkel dari Google Maps */}
+      <Dialog open={gOpen} onOpenChange={setGOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Cari Bengkel di Google Maps</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={cariGoogle} className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label>Kota</Label>
+                <Select value={gKota} onValueChange={(v) => { setGKota(v); setGHasil(null); }}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pilih kota">{cities.find((c: any) => String(c.id) === gKota)?.name || 'Pilih kota'}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {cities.map((c: any) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Jenis Kendaraan</Label>
+                <Select value={gJenis} onValueChange={setGJenis}>
+                  <SelectTrigger>
+                    <SelectValue>{({ semua: 'Mobil & Motor', mobil: 'Mobil', motor: 'Motor' } as Record<string, string>)[gJenis]}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="semua">Mobil & Motor</SelectItem>
+                    <SelectItem value="mobil">Mobil</SelectItem>
+                    <SelectItem value="motor">Motor</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Spesialisasi</Label>
+                <Input value={gSpes} onChange={(e) => setGSpes(e.target.value)} placeholder="Mesin / AC / Body Repair…" />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Input value={gKata} onChange={(e) => setGKata(e.target.value)} placeholder="Mis. bengkel mobil, bengkel AC mobil, bengkel motor Yamaha" />
+              <Button type="submit" className="bg-blue-600 gap-2" disabled={gMencari}>
+                {gMencari ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />} Cari
+              </Button>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Jenis kendaraan dan spesialisasi di atas dipakai untuk bengkel yang Anda tambahkan.
+            </p>
+          </form>
+
+          <div className="max-h-[50vh] space-y-2 overflow-y-auto">
+            {gHasil === null ? null : gHasil.length === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-500">Tidak ada hasil. Coba kata kunci lain.</p>
+            ) : gHasil.map((h) => (
+              <div key={h.place_id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 p-3">
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-900">{h.nama}</p>
+                  <p className="text-xs text-slate-500">{h.alamat}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                    {teksRating({ rating: h.rating, rating_count: h.jumlah_ulasan }) && (
+                      <span className="flex items-center gap-0.5 text-amber-600">
+                        <Star size={11} className="fill-amber-400 text-amber-400" />{teksRating({ rating: h.rating, rating_count: h.jumlah_ulasan })}
+                      </span>
+                    )}
+                    {h.tutup_permanen && <span className="font-semibold text-red-600">Tutup permanen</span>}
+                    <a href={h.maps_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-0.5 text-blue-600 hover:underline">
+                      Lihat di Maps <ExternalLink size={10} />
+                    </a>
+                  </p>
+                </div>
+                {h.sudah_ada ? (
+                  <span className="flex shrink-0 items-center gap-1 rounded-lg bg-green-50 px-2.5 py-1.5 text-xs font-bold text-green-700">
+                    <Check size={14} /> Sudah ada
+                  </span>
+                ) : (
+                  <Button size="sm" className="shrink-0 bg-blue-600" disabled={!!gMenambah || h.tutup_permanen} onClick={() => tambahDariGoogle(h)}>
+                    {gMenambah === h.place_id ? <Loader2 size={14} className="animate-spin" /> : 'Tambahkan'}
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+          {gHasil && gHasil.length > 0 && (
+            <p className="text-right text-[11px] text-slate-400">Hasil dari Google Maps</p>
+          )}
         </DialogContent>
       </Dialog>
     </AdminLayout>

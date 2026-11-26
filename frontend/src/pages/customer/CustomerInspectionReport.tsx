@@ -999,6 +999,22 @@ export default function CustomerInspectionReport({ peran = 'customer' }: { peran
                                         )}
                                     </div>
                                     <h4 className="font-black text-slate-900 leading-tight">{w.name}</h4>
+                                    {/* Bengkel dari Google Maps: rating & status buka diambil langsung dari Google */}
+                                    {w.sumber === 'google' && (w.rating != null || w.open_now != null) && (
+                                        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs">
+                                            {w.rating != null && (
+                                                <span className="font-bold text-amber-600">
+                                                    ★ {Number(w.rating).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                                                    {w.rating_count != null && <span className="font-normal text-slate-400"> ({Number(w.rating_count).toLocaleString('id-ID')} ulasan Google)</span>}
+                                                </span>
+                                            )}
+                                            {w.open_now != null && (
+                                                <span className={w.open_now ? 'font-semibold text-green-600' : 'font-semibold text-slate-400'}>
+                                                    {w.open_now ? 'Buka sekarang' : 'Sedang tutup'}
+                                                </span>
+                                            )}
+                                        </p>
+                                    )}
                                     {w.specialization && (
                                         <span className="inline-block text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full mt-1 uppercase">{w.specialization}</span>
                                     )}
@@ -1023,10 +1039,21 @@ export default function CustomerInspectionReport({ peran = 'customer' }: { peran
                                                 >WhatsApp</a>
                                             </p>
                                         )}
+                                        {w.maps_url && (
+                                            <a href={w.maps_url} target="_blank" rel="noopener noreferrer"
+                                               className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline">
+                                                <MapPin size={13} /> Buka di Google Maps
+                                            </a>
+                                        )}
                                     </div>
                                 </div>
                             ))}
                         </div>
+                        {ranked.some((w: any) => w.sumber === 'google') && (
+                            <p className="mt-3 text-right text-[11px] text-slate-400">
+                                {ranked.every((w: any) => w.sumber === 'google') ? 'Data bengkel bersumber dari Google Maps.' : 'Sebagian data bengkel bersumber dari Google Maps.'}
+                            </p>
+                        )}
                     </div>
                   );
                 })()}

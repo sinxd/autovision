@@ -5,7 +5,7 @@ const {
   getVariantsByModel,
   createBrand, updateBrand, deleteBrand, createModel, updateModel, deleteModel,
   createVariant, updateVariant, deleteVariant,
-  getWorkshops, getAllWorkshops, createWorkshop, updateWorkshop, toggleWorkshopStatus, deleteWorkshop,
+  getWorkshops, getAllWorkshops, cariBengkelGoogle, createWorkshop, updateWorkshop, toggleWorkshopStatus, deleteWorkshop,
   getSettings, updateSetting
 , getModelsDirectory , getCityInspectors, getWilayah } = require('../controllers/masterController');
 const { protect, authorize } = require('../middleware/auth');
@@ -40,6 +40,7 @@ router.delete('/variants/:id', protect, authorize('admin'), deleteVariant);
 // Workshops (Bengkel)
 router.get('/workshops', getWorkshops);                                       // publik (untuk customer)
 router.get('/workshops/all', protect, authorize('admin'), getAllWorkshops);   // admin
+router.get('/workshops/google', protect, authorize('admin'), cariBengkelGoogle); // admin: cari di Google Maps
 router.post('/workshops', protect, authorize('admin'), createWorkshop);
 router.put('/workshops/:id', protect, authorize('admin'), updateWorkshop);
 router.patch('/workshops/:id/status', protect, authorize('admin'), toggleWorkshopStatus);
