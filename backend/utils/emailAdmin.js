@@ -116,21 +116,4 @@ async function refundBaru(booking, nominal, persen) {
   });
 }
 
-/** Penugasan otomatis tidak menemukan inspektor / booking perlu dijadwalkan ulang. */
-async function tanpaInspektor(bookingId, judul, keterangan) {
-  const b = await ambilBooking(bookingId);
-  if (!b) return;
-  return kirimKeAdmin(`${judul} — ${b.booking_number}`, {
-    title: judul,
-    lines: [esc(keterangan)],
-    info: [
-      ['Nomor booking', b.booking_number],
-      ['Customer', b.customer_name],
-      ['Jadwal inspeksi', jadwalEmail(b.scheduled_date, b.scheduled_time)],
-      ['Lokasi', lokasi(b)],
-    ],
-    button: { label: 'Buka Booking', url: linkWeb(`/admin/bookings/${b.id}`) },
-  });
-}
-
-module.exports = { kirimKeAdmin, bookingLunas, laporanMasuk, pencairanBaru, refundBaru, tanpaInspektor };
+module.exports = { kirimKeAdmin, bookingLunas, laporanMasuk, pencairanBaru, refundBaru };

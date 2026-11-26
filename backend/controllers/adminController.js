@@ -161,7 +161,7 @@ const updateBookingAdmin = async (req, res) => {
         // Penugasan baru perlu DITERIMA inspektor dulu sebelum "Terkonfirmasi".
         // Maka inspector_accepted di-reset ke 0; status TIDAK langsung confirmed.
         if (String(cur[0]?.inspector_id || '') !== String(inspector_id)) {
-            updateFields.push('inspector_accepted = 0, assigned_at = NOW(), assign_wait_since = NULL');
+            updateFields.push('inspector_accepted = 0');
             notifyNewInspector = inspector_id;
         }
     }
@@ -195,14 +195,14 @@ const updateBookingAdmin = async (req, res) => {
       );
     }
 
-    // Beri tahu inspektor yang baru ditugaskan untuk MENERIMA tugas, beserta
-    // batas waktunya (24 jam / 3 jam sebelum jadwal). Bila tidak direspons sampai
-    // batas itu, tugas dialihkan otomatis (lihat utils/penugasanOtomatis.js).
-    // Notifikasi & email dikirim lewat fungsi bersama agar isinya sama dengan
-    // penugasan otomatis oleh sistem.
+    // Beri tahu inspektor yang baru ditugaskan untuk MENERIMA tugas, dan beri
+    // tahu customer bahwa inspektor sudah ditugaskan. Notifikasi & email dikirim
+    // lewat fungsi bersama (utils/penugasanInspektor.js) agar isinya sama dengan
+    // penugasan melalui tombol Tugaskan pada halaman Manajemen Booking.
+    // (Penyimpanan inspector_id sudah dilakukan pada UPDATE di atas.)
     if (notifyNewInspector) {
       try {
-        const { kabarPenugasanManual } = require('../utils/penugasanOtomatis');
+        const { kabarPenugasanManual } = require('../utils/penugasanInspektor');
         await kabarPenugasanManual(booking_id, notifyNewInspector);   // inspektor + customer
       } catch (e) { console.error('[notify inspector]', e.message); }
     }
@@ -412,8 +412,8 @@ const assignInspector = async (req, res) => {
       });
     }
 
-    // Simpan penugasan + notifikasi customer & inspektor (dengan batas waktu
-    // respons), sapaan chat, dan email — fungsi yang sama dipakai penugasan otomatis.
+    // Simpan penugasan + notifikasi customer & inspektor, sapaan chat, dan email
+    // (lihat utils/penugasanInspektor.js).
     await tugaskanInspektor(booking_id, inspector_id);
 
     await logActivity(req.user?.id, 'Menugaskan Inspektor',
@@ -427,7 +427,7 @@ const assignInspector = async (req, res) => {
 };
 
 // Diletakkan di sini (bukan di baris atas) agar nomor baris kode yang dikutip di buku tidak bergeser.
-const { tugaskanInspektor } = require('../utils/penugasanOtomatis');
+const { tugaskanInspektor } = require('../utils/penugasanInspektor');
 
 // @desc    Get all users for management
 // @route   GET /api/admin/users

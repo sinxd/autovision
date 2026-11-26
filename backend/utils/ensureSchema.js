@@ -351,21 +351,6 @@ async function ensureSchema() {
     );
     if (isiBatas.affectedRows) console.log(`[schema] batas 24 jam diisi untuk ${isiBatas.affectedRows} inspeksi berjalan.`);
 
-    // Batas waktu penugasan (lihat utils/penugasanOtomatis.js):
-    //   assign_wait_since = sejak kapan booking lunas menunggu ditugaskan admin
-    //   assigned_at       = kapan inspektor ditugaskan (menunggu diterima/ditolak)
-    // Booking yang sedang menunggu saat fitur ini dipasang dihitung sejak server diperbarui.
-    await addColumn('bookings', 'assign_wait_since', 'assign_wait_since TIMESTAMP NULL DEFAULT NULL');
-    await addColumn('bookings', 'assigned_at', 'assigned_at TIMESTAMP NULL DEFAULT NULL');
-    await db.execute(
-      `UPDATE bookings SET assign_wait_since = NOW()
-        WHERE status = 'pending' AND payment_status = 'paid' AND inspector_id IS NULL AND assign_wait_since IS NULL`
-    );
-    await db.execute(
-      `UPDATE bookings SET assigned_at = NOW()
-        WHERE status IN ('pending', 'confirmed') AND payment_status = 'paid'
-          AND inspector_id IS NOT NULL AND inspector_accepted = 0 AND assigned_at IS NULL`
-    );
     // Waktu pembayaran lunas, dipakai halaman Pembukuan. Data lama diisi dari
     // waktu notifikasi pembayaran ke admin (dibuat tepat saat pembayaran diterima),
     // atau waktu booking dibuat bila notifikasinya tidak ada.
@@ -377,10 +362,6 @@ async function ensureSchema() {
         WHERE b.paid_at IS NULL
           AND (b.payment_status IN ('paid', 'refund_pending') OR EXISTS (SELECT 1 FROM refunds r WHERE r.booking_id = b.id))`
     );
-
-    // Kapan pengingat "segera terima tugas" terakhir dikirim ke inspektor.
-    // Sudah diingatkan untuk penugasan saat ini bila nilainya >= assigned_at.
-    await addColumn('bookings', 'assign_reminded_at', 'assign_reminded_at TIMESTAMP NULL DEFAULT NULL');
 
     // Verifikasi dua langkah: tiap pengguna bisa menyalakan/mematikan di halaman Profil.
     // Bawaan 1 (aktif) untuk akun lama maupun baru.

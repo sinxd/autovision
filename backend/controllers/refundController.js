@@ -73,9 +73,8 @@ function hitungKebijakanRefund(booking, { dibatalkanAutoVision = false } = {}) {
  * termasuk saat tidak berhak refund, supaya jejak auditnya lengkap.
  */
 async function buatRefundUntukPembatalan(booking, opsi = {}) {
-  const { reason = '', bank = {}, dibatalkanAutoVision = false, adminId = null, catatan = null } = opsi;
+  const { reason = '', bank = {}, dibatalkanAutoVision = false, adminId = null } = opsi;
   const kebijakan = hitungKebijakanRefund(booking, { dibatalkanAutoVision });
-  if (catatan) kebijakan.note = catatan;   // keterangan khusus (mis. tidak ada inspektor)
   const status = kebijakan.eligible ? 'pending' : 'not_eligible';
 
   await db.execute(

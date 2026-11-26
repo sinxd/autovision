@@ -125,7 +125,7 @@ async function tugasDitolak(bookingId, inspectorId) {
   const namaInspektor = ins?.name;
   return kirimKeAdmin(`Inspektor Menolak Tugas — ${b.booking_number}`, {
     title: 'Tugas Ditolak Inspektor',
-    lines: [`${esc(namaInspektor || 'Inspektor')} menolak tugas inspeksi berikut. Tugaskan inspektor lain; bila belum ditugaskan dalam 24 jam, sistem menugaskan otomatis.`],
+    lines: [`${esc(namaInspektor || 'Inspektor')} menolak tugas inspeksi berikut. Tugaskan inspektor lain.`],
     info: [['Nomor booking', b.booking_number], ['Jadwal inspeksi', jadwal(b)], ['Lokasi', lokasi(b)]],
     button: { label: 'Tugaskan Inspektor', url: linkAdmin(b) },
   });

@@ -88,12 +88,6 @@ server.listen(PORT, async () => {
   } catch (e) {
     console.error('Gagal memulai inspection deadline scheduler:', e.message);
   }
-  // Batas 24 jam penugasan: admin menugaskan & inspektor merespons (tugaskan / alihkan otomatis)
-  try {
-    require('./utils/penugasanOtomatis').startPenugasanScheduler();
-  } catch (e) {
-    console.error('Gagal memulai penugasan scheduler:', e.message);
-  }
   // Notifikasi push browser: teruskan notifikasi & pesan chat baru (utils/pushScheduler.js)
   try {
     require('./utils/pushScheduler').startPushScheduler();

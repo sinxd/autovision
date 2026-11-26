@@ -14,8 +14,7 @@
 // HANYA UNTUK AKUN PENGUJI (26 Nov 2026): kelonggaran di atas hanya berlaku bagi
 // admin dan akun yang dicentang admin sebagai "Akun penguji" (users.is_tester).
 // Booking milik akun penguji disebut "booking uji": aturan per-booking (mulai
-// inspeksi, tenggat penugasan) mengikuti pemilik booking, dan booking uji hanya
-// ditugaskan otomatis ke inspektor penguji. User lain tetap memakai aturan normal
+// inspeksi) mengikuti pemilik booking. User lain tetap memakai aturan normal
 // dan tidak melihat tanda sandbox sama sekali.
 //
 // Nilainya disimpan di app_settings (setting_key = 'sandbox_mode') dan diubah
@@ -75,11 +74,4 @@ async function sandboxUntuk(...userIds) {
   return false;
 }
 
-// Kondisi SQL "booking uji" (pemilik booking adalah akun penguji) untuk alias tabel bookings.
-const SQL_BOOKING_UJI = (a) => `EXISTS (SELECT 1 FROM users pu WHERE pu.id = ${a}.customer_id AND pu.is_tester = 1)`;
-// Kondisi SQL sandbox per booking: false bila mode sandbox mati.
-async function sqlSandboxBooking(a) {
-  return (await isSandbox()) ? SQL_BOOKING_UJI(a) : false;
-}
-
-module.exports = { isSandbox, setSandbox, isPenguji, lupakanPenguji, sandboxUntuk, SQL_BOOKING_UJI, sqlSandboxBooking };
+module.exports = { isSandbox, setSandbox, isPenguji, lupakanPenguji, sandboxUntuk };

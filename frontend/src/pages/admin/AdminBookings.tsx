@@ -2,7 +2,7 @@ import AdminLayout from "@/components/layout/AdminLayout";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { DataTable } from "@/components/shared/DataTable";
 import { StatusBadge, PaymentBadge, labelMetodeBayar } from "@/components/shared/StatusBadge";
-import { KeteranganBatasInspeksi, KeteranganBatasPenugasan } from "@/components/shared/BatasWaktuInspeksi";
+import { KeteranganBatasInspeksi } from "@/components/shared/BatasWaktuInspeksi";
 import { Button } from "@/components/ui/button";
 import {
     UserPlus, MapPin, Loader2, Phone, Car, Clock, ShieldCheck, XCircle, FileText,
@@ -78,9 +78,9 @@ const LANGKAH: Record<Langkah, { label: string; ket: string; admin: boolean; cls
   bayar: { label: 'Menunggu pembayaran', admin: false, cls: 'text-amber-700 bg-amber-50 border-amber-200',
     ket: 'Customer belum membayar. Belum ada yang perlu dilakukan admin; booking batal otomatis bila tidak dibayar sampai batas waktu.' },
   tugaskan: { label: 'Tugaskan inspektor', admin: true, cls: 'text-blue-700 bg-blue-50 border-blue-200',
-    ket: 'Pembayaran sudah lunas. Pilih inspektor yang bertugas di kota lokasi inspeksi. Bila belum ditugaskan dalam 24 jam (paling lambat 6 jam sebelum jadwal), sistem menugaskan inspektor yang tersedia secara otomatis.' },
+    ket: 'Pembayaran sudah lunas. Pilih inspektor yang bertugas di kota lokasi inspeksi.' },
   respons: { label: 'Menunggu respons inspektor', admin: false, cls: 'text-sky-700 bg-sky-50 border-sky-200',
-    ket: 'Inspektor sudah ditugaskan tetapi belum menerima tugas. Bila tidak direspons dalam 24 jam (paling lambat 3 jam sebelum jadwal), tugas dialihkan otomatis ke inspektor lain.' },
+    ket: 'Inspektor sudah ditugaskan tetapi belum menerima tugas. Ganti inspektor bila tidak kunjung direspons.' },
   jadwal_ulang: { label: 'Perlu jadwal ulang', admin: true, cls: 'text-rose-700 bg-rose-50 border-rose-200',
     ket: 'Inspektor melaporkan kendala di lapangan. Usulkan jadwal baru kepada customer atau batalkan booking.' },
   konfirmasi_jadwal: { label: 'Menunggu customer setujui jadwal', admin: false, cls: 'text-amber-800 bg-amber-50 border-amber-300',
@@ -98,13 +98,6 @@ const LANGKAH: Record<Langkah, { label: string; ket: string; admin: boolean; cls
   batal: { label: 'Dibatalkan', admin: false, cls: 'text-slate-600 bg-slate-100 border-slate-200',
     ket: 'Booking sudah dibatalkan.' },
 };
-
-// Booking ditandai perlu jadwal ulang oleh sistem karena tidak ada inspektor yang menerima tugas
-// (backend/utils/penugasanOtomatis.js), bukan karena laporan kendala dari inspektor.
-const kendalaSistem = (b: any) => String(b?.issue_reason || '').startsWith('Belum ada inspektor');
-const ketLangkah = (b: any) => langkahOf(b) === 'jadwal_ulang' && kendalaSistem(b)
-  ? 'Belum ada inspektor yang menerima tugas hingga 3 jam sebelum jadwal. Usulkan jadwal baru kepada customer; bila customer membatalkan, dana dikembalikan penuh.'
-  : LANGKAH[langkahOf(b)].ket;
 
 // Tab penyaring di atas tabel.
 const TAB: { kunci: string; label: string; cocok: (b: any) => boolean }[] = [
@@ -490,12 +483,7 @@ export default function AdminBookings() {
       header: "Inspektor",
       accessorKey: "inspector_name",
       cell: (b: any) => {
-        if (!b.inspector_name) return (
-          <div className="flex flex-col">
-            <span className="text-xs italic text-slate-400">Belum ditugaskan</span>
-            <KeteranganBatasPenugasan b={b} />
-          </div>
-        );
+        if (!b.inspector_name) return <span className="text-xs italic text-slate-400">Belum ditugaskan</span>;
         const ins = inspectors.find((i: any) => String(i.id) === String(b.inspector_id));
         const bedaKota = ins?.city_id && String(ins.city_id) !== String(b.city_id);
         return (
@@ -506,7 +494,6 @@ export default function AdminBookings() {
               {b.inspector_accepted ? 'Sudah menerima tugas' : 'Belum merespons'}
             </span>
             {bedaKota && <span className="text-[11px] font-semibold text-amber-600">Kota tugas: {ins.city_name}</span>}
-            <KeteranganBatasPenugasan b={b} />
             <KeteranganBatasInspeksi b={b} />
           </div>
         );
@@ -585,8 +572,7 @@ export default function AdminBookings() {
             {l.admin ? 'Perlu tindakan admin' : 'Posisi booking saat ini'}
           </p>
           <p className="text-lg font-black">{l.label}</p>
-          <p className="text-sm mt-1 opacity-90">{ketLangkah(b)}</p>
-          <KeteranganBatasPenugasan b={b} className="block mt-2 text-sm" />
+          <p className="text-sm mt-1 opacity-90">{l.ket}</p>
           <div className="flex flex-wrap gap-2 mt-4">
             <TombolLangkah b={b} besar />
             {adaHasil && b.status === 'completed' && (
@@ -662,10 +648,10 @@ export default function AdminBookings() {
                   {b.reschedule_reason && <span className="block text-xs font-medium text-slate-500">Alasan: {b.reschedule_reason}</span>}
                 </Baris>
               )}
-              {b.issue_reason && (!kendalaSistem(b) || ['needs_reschedule', 'reschedule_pending'].includes(b.status)) && (
+              {b.issue_reason && (
                 <div className="my-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 flex gap-2">
                   <AlertTriangle size={16} className="shrink-0 mt-0.5" />
-                  <span><b>{kendalaSistem(b) ? 'Kendala:' : 'Kendala dari inspektor:'}</b> {b.issue_reason}</span>
+                  <span><b>Kendala dari inspektor:</b> {b.issue_reason}</span>
                 </div>
               )}
             </Kartu>
@@ -1023,7 +1009,7 @@ export default function AdminBookings() {
             <form onSubmit={handleUpdate} className="py-4 space-y-4">
                 {selectedBooking?.status === 'needs_reschedule' && selectedBooking?.issue_reason && (
                     <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-                        <b>{kendalaSistem(selectedBooking) ? 'Kendala:' : 'Kendala dari inspektor:'}</b> {selectedBooking.issue_reason}
+                        <b>Kendala dari inspektor:</b> {selectedBooking.issue_reason}
                         <div className="text-xs text-rose-500 mt-1">Ubah tanggal/jam di bawah untuk mengirim usulan jadwal baru ke customer, atau batalkan booking.</div>
                     </div>
                 )}

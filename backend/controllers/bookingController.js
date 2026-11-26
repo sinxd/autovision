@@ -1,7 +1,7 @@
 const db = require('../config/db');
 const { sendEmail, emailTemplate, jadwalEmail, rupiahEmail, linkWeb } = require('../utils/sendEmail');
 const { hitungKebijakanRefund, buatRefundUntukPembatalan } = require('./refundController');
-const { sandboxUntuk, sqlSandboxBooking } = require('../utils/sandbox');
+const { sandboxUntuk } = require('../utils/sandbox');
 const { simpanDenganNomorBaru } = require('../utils/nomorUrut');
 const { formatTanggal } = require('../utils/tanggal');
 const { cekTelepon } = require('../utils/telepon');
@@ -234,8 +234,6 @@ const createBooking = async (req, res) => {
   }
 };
 
-// Diletakkan di sini (bukan di baris atas) agar nomor baris kode yang dikutip di buku tidak bergeser.
-const { sqlSisaPenugasan, refundPenuh, CATATAN_REFUND_PENUH } = require('../utils/penugasanOtomatis');
 // Email pemberitahuan alur booking (tidak ditunggu; kegagalan hanya dicatat di log).
 const emailKabar = require('../utils/emailKabar');
 const tanpaTunggu = (p) => p.catch((e) => console.error('[email kabar]', e.message));
@@ -245,7 +243,6 @@ const tanpaTunggu = (p) => p.catch((e) => console.error('[email kabar]', e.messa
 // @access  Private
 const getBookings = async (req, res) => {
   try {
-    const sandbox = await sqlSandboxBooking('b');
     let query = `
       SELECT b.*,
              -- Plat nomor: hasil pencatatan inspektor (sesuai STNK) bila sudah diisi,
@@ -262,8 +259,6 @@ const getBookings = async (req, res) => {
              -- Batas 24 jam pengisian laporan (utils/batasInspeksi.js): sisa detik
              -- (negatif = terlambat) dan penanda laporan dikirim melewati batas.
              TIMESTAMPDIFF(SECOND, NOW(), ins.deadline_at) AS sisa_detik_laporan, ins.submitted_late AS laporan_terlambat,
-             -- Batas 24 jam penugasan (utils/penugasanOtomatis.js): admin menugaskan & inspektor merespons
-             ${sqlSisaPenugasan('b', sandbox)},
              ${sqlBatasBayar('b')} AS payment_deadline
       FROM bookings b
       JOIN users u ON b.customer_id = u.id
@@ -313,7 +308,6 @@ const getBookingById = async (req, res) => {
               (SELECT x.exterior_color FROM inspections x WHERE x.booking_id = b.id) AS report_color,
               (SELECT TIMESTAMPDIFF(SECOND, NOW(), x.deadline_at) FROM inspections x WHERE x.booking_id = b.id) AS sisa_detik_laporan,
               (SELECT x.submitted_late FROM inspections x WHERE x.booking_id = b.id) AS laporan_terlambat,
-              ${sqlSisaPenugasan('b', await sqlSandboxBooking('b'))},
               ${sqlBatasBayar('b')} AS payment_deadline
        FROM bookings b
        JOIN users u ON b.customer_id = u.id
@@ -335,8 +329,6 @@ const getBookingById = async (req, res) => {
     const booking = bookings[0];
     // Email customer hanya untuk admin (halaman detail booking admin).
     if (req.user.role !== 'admin') delete booking.customer_email;
-    // Jadwal ulang karena tidak ada inspektor: pembatalan oleh customer mendapat refund 100%.
-    booking.refund_penuh = refundPenuh(booking);
 
     // Check authorization
     if (req.user.role === 'customer' && booking.customer_id !== req.user.id) {
@@ -430,12 +422,8 @@ const cancelBooking = async (req, res) => {
       bank_account_number: (req.body.bank_account_number || '').toString().trim(),
       bank_account_name: (req.body.bank_account_name || '').toString().trim(),
     };
-    // Tidak ada inspektor sampai 3 jam sebelum jadwal (utils/penugasanOtomatis.js):
-    // kegagalan dari pihak AutoVision, sehingga dana dikembalikan penuh.
-    const tanpaInspektor = refundPenuh(booking);
     if (sudahBayar) {
-      kebijakan = hitungKebijakanRefund(booking, { dibatalkanAutoVision: tanpaInspektor });
-      if (tanpaInspektor) kebijakan.note = CATATAN_REFUND_PENUH;
+      kebijakan = hitungKebijakanRefund(booking);
       const rekeningLengkap = bank.bank_name && bank.bank_account_number && bank.bank_account_name;
       if (kebijakan.eligible && !rekeningLengkap) {
         return res.status(400).json({
@@ -461,9 +449,7 @@ const cancelBooking = async (req, res) => {
     let hasilRefund = null;
     if (sudahBayar) {
       try {
-        hasilRefund = await buatRefundUntukPembatalan(booking, {
-          reason, bank, dibatalkanAutoVision: tanpaInspektor, catatan: tanpaInspektor ? CATATAN_REFUND_PENUH : null,
-        });
+        hasilRefund = await buatRefundUntukPembatalan(booking, { reason, bank });
       } catch (e) {
         console.error('[booking] buat refund:', e.message);
       }
@@ -662,10 +648,8 @@ const rejectJob = async (req, res) => {
 
     await db.execute(
       // Usulan jadwal ulang yang masih menunggu customer tidak ikut dihapus.
-      // Batas waktu admin menugaskan ulang dihitung lagi sejak penolakan ini.
       `UPDATE bookings SET inspector_id = NULL, inspector_accepted = 0,
-         status = IF(status = 'reschedule_pending', status, 'pending'), rejected_by = ?,
-         assigned_at = NULL, assign_wait_since = NOW()
+         status = IF(status = 'reschedule_pending', status, 'pending'), rejected_by = ?
        WHERE id = ?`,
       [penolak.join(','), booking_id]
     );
@@ -675,7 +659,7 @@ const rejectJob = async (req, res) => {
       await db.execute(
         'INSERT INTO notifications (user_id, title, message, type, booking_id) VALUES (?, ?, ?, ?, ?)',
         [a.id, 'Tugas Ditolak Inspektor',
-         `Inspektor menolak tugas booking ${bk.booking_number}. Mohon tugaskan inspektor lain; bila belum ditugaskan dalam 24 jam, sistem menugaskan otomatis.`,
+         `Inspektor menolak tugas booking ${bk.booking_number}. Mohon tugaskan inspektor lain.`,
          'warning', booking_id]
       );
     }
@@ -868,10 +852,7 @@ const acceptReschedule = async (req, res) => {
            status = ?,
            pending_date = NULL, pending_time = NULL,
            reschedule_reason = NULL, prev_status = NULL,
-           reminder_h1_sent = 0, reminder_soon_sent = 0,
-           -- Jadwal baru: batas waktu penugasan / respons inspektor dihitung ulang dari sekarang.
-           assign_wait_since = IF(inspector_id IS NULL, NOW(), NULL),
-           assigned_at = IF(inspector_id IS NOT NULL AND inspector_accepted = 0, NOW(), assigned_at)
+           reminder_h1_sent = 0, reminder_soon_sent = 0
        WHERE id = ?`,
       [statusPulih, booking_id]
     );
