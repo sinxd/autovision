@@ -329,7 +329,7 @@ export default function AdminWorkshops() {
       )}
 
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit Bengkel' : 'Tambah Bengkel Baru'}</DialogTitle>
           </DialogHeader>
@@ -413,7 +413,7 @@ export default function AdminWorkshops() {
 
       {/* Cari & tambah bengkel dari Google Maps */}
       <Dialog open={gOpen} onOpenChange={setGOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Cari Bengkel di Google Maps</DialogTitle>
           </DialogHeader>
