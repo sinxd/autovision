@@ -14,7 +14,7 @@ const createBooking = async (req, res) => {
   const {
     city_id, address, category_id,
     plate_number, scheduled_date,
-    scheduled_time, notes, vehicle_type, latitude, longitude, contact_phone
+    scheduled_time, notes, vehicle_type, latitude, longitude, contact_phone, asking_price
   } = req.body;
 
   try {
@@ -115,6 +115,12 @@ const createBooking = async (req, res) => {
       });
     }
 
+    // Harga yang ditawarkan penjual (opsional) untuk penilaian kesesuaian harga.
+    const hargaPenawaran = bacaHargaPenawaran(asking_price);
+    if (hargaPenawaran === false) {
+      return res.status(400).json({ message: 'Harga penawaran penjual tidak valid.' });
+    }
+
     // Harga inspeksi = harga PAKET/KATEGORI yang dipilih (snapshot ke booking).
     let resolvedPrice = 0;
     let resolvedVehicleType = vehicle_type || 'mobil';
@@ -151,7 +157,8 @@ const createBooking = async (req, res) => {
       resolvedPrice,
       numOrNull(latitude),
       numOrNull(longitude),
-      telepon.nomor
+      telepon.nomor,
+      hargaPenawaran
     ];
 
     // Nomor booking bermakna, mis. BK-MBL-26-0001 (jenis kendaraan, tahun, urutan pada tahun itu).
@@ -162,8 +169,8 @@ const createBooking = async (req, res) => {
         `INSERT INTO bookings (
           booking_number, customer_id, city_id, address, category_id,
           plate_number, scheduled_date, scheduled_time, notes, status, vehicle_type, inspection_price,
-          latitude, longitude, contact_phone
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          latitude, longitude, contact_phone, asking_price
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         params
       );
       booking_number = nomor;
@@ -938,5 +945,43 @@ const declineReschedule = async (req, res) => {
   }
 };
 
+// ─── Harga penawaran penjual (penilaian kesesuaian harga) ──────────────────────
+// null = tidak diisi, false = tidak valid, angka = nominal rupiah.
+function bacaHargaPenawaran(v) {
+  if (v === undefined || v === null || v === '' || Number(v) === 0) return null;
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n) || n < 1000000 || n > 100000000000) return false;
+  return n;
+}
+
+// @desc    Customer mengubah harga yang ditawarkan penjual sebelum laporan terbit
+// @route   PUT /api/bookings/:id/harga-penawaran
+const ubahHargaPenawaran = async (req, res) => {
+  try {
+    const harga = bacaHargaPenawaran(req.body?.asking_price);
+    if (harga === false) {
+      return res.status(400).json({ message: 'Harga penawaran minimal Rp 1.000.000 dan maksimal Rp 100 miliar.' });
+    }
+    const [[bk]] = await db.execute(
+      `SELECT b.customer_id, b.status, i.status AS status_laporan
+         FROM bookings b LEFT JOIN inspections i ON i.booking_id = b.id
+        WHERE b.id = ?`,
+      [req.params.id]
+    );
+    if (!bk || bk.customer_id !== req.user.id) {
+      return res.status(404).json({ message: 'Booking tidak ditemukan.' });
+    }
+    if (bk.status === 'cancelled' || bk.status === 'completed' || bk.status_laporan === 'completed') {
+      return res.status(409).json({ message: 'Harga penawaran tidak dapat diubah setelah laporan terbit atau booking dibatalkan.' });
+    }
+    await db.execute('UPDATE bookings SET asking_price = ? WHERE id = ?', [harga, req.params.id]);
+    res.json({ message: harga ? 'Harga penawaran disimpan.' : 'Harga penawaran dihapus.', asking_price: harga });
+  } catch (e) {
+    console.error('[booking] harga penawaran:', e.message);
+    res.status(500).json({ message: 'Gagal menyimpan harga penawaran.' });
+  }
+};
+
 module.exports = {
+  ubahHargaPenawaran,
   updateRefundAccount, createBooking, getBookings, getBookingById, cancelBooking, acceptJob, rejectJob, startInspection, reportIssue, createReview, acceptReschedule, declineReschedule };

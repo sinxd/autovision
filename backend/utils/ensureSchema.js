@@ -431,6 +431,31 @@ async function ensureSchema() {
     await addColumn('workshops', 'place_id', 'place_id VARCHAR(255) NULL DEFAULT NULL');
     await addUniqueIndex('workshops', 'uniq_workshop_place', 'place_id');
 
+    // Penilaian kesesuaian harga (utils/rekomendasiHarga.js):
+    //  - price_references: master harga pasar per model & rentang tahun (dikelola admin)
+    //  - bookings.asking_price: harga yang ditawarkan penjual (diisi customer, opsional)
+    //  - inspections.price_reco_*: cuplikan rekomendasi saat laporan dikirim inspektor
+    await db.execute(
+      `CREATE TABLE IF NOT EXISTS price_references (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         car_model_id INT NOT NULL,
+         year_from SMALLINT NOT NULL,
+         year_to SMALLINT NOT NULL,
+         price_min DECIMAL(15,2) NOT NULL,
+         price_max DECIMAL(15,2) NOT NULL,
+         determinants TEXT NULL,
+         source VARCHAR(255) NULL,
+         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+         INDEX idx_model_tahun (car_model_id, year_from, year_to),
+         CONSTRAINT fk_price_model FOREIGN KEY (car_model_id) REFERENCES car_models(id) ON DELETE CASCADE
+       )`
+    );
+    await addColumn('bookings', 'asking_price', 'asking_price DECIMAL(15,2) NULL DEFAULT NULL');
+    await addColumn('inspections', 'price_reco_min', 'price_reco_min DECIMAL(15,2) NULL DEFAULT NULL');
+    await addColumn('inspections', 'price_reco_max', 'price_reco_max DECIMAL(15,2) NULL DEFAULT NULL');
+    await addColumn('inspections', 'price_reco_detail', 'price_reco_detail LONGTEXT NULL');
+
     console.log('[schema] ensureSchema selesai.');
   } catch (e) {
     console.error('[schema] ensureSchema gagal:', e.message);

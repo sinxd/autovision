@@ -38,6 +38,7 @@ import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
+import { RupiahInput } from "@/components/shared/RupiahInput";
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TERMS_INTRO, TERMS_SECTIONS } from "@/data/termsContent";
@@ -92,7 +93,8 @@ export default function CustomerNewBooking() {
         inspectionDate: "",
         inspectionTime: "09:00",
         attendInspection: "no",
-        specialRequest: ""
+        specialRequest: "",
+        askingPrice: 0
     });
 
     // ── Bantuan pemilihan paket ───────────────────────────────────────────
@@ -228,6 +230,7 @@ export default function CustomerNewBooking() {
                 notes: formData.specialRequest,
                 vehicle_type: formData.vehicle_type,
                 contact_phone: normalisasiTelepon(formData.phone),
+                asking_price: formData.askingPrice || null,
             });
 
             toast.success("Booking berhasil dibuat!");
@@ -696,6 +699,21 @@ export default function CustomerNewBooking() {
                                         </div>
 
                                         <Separator />
+
+                                        <div className="space-y-3">
+                                            <Label>Harga yang Ditawarkan Penjual (Opsional)</Label>
+                                            <RupiahInput
+                                                value={formData.askingPrice || 0}
+                                                onValueChange={(v) => setFormData(prev => ({ ...prev, askingPrice: v }))}
+                                                placeholder="Mis. Rp 135.000.000"
+                                                className="rounded-xl bg-slate-50 border-slate-100"
+                                            />
+                                            <p className="text-[12px] text-slate-500">
+                                                Diisi bila Anda sudah tahu harga dari penjual. Laporan inspeksi akan menilai apakah harga
+                                                tersebut wajar dibandingkan rekomendasi harga berdasarkan kondisi kendaraan. Dapat diubah
+                                                nanti di halaman detail booking.
+                                            </p>
+                                        </div>
 
                                         <div className="space-y-3">
                                             <Label>Permintaan Khusus (Opsional)</Label>

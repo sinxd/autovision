@@ -18,6 +18,7 @@ import { kumpulkanMediaInspeksi, kelompokkanMedia } from "@/lib/mediaInspeksi";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { KesesuaianHarga } from "@/components/shared/KesesuaianHarga";
 import { toast } from "sonner";
 
 // Status kondisi titik pada diagram body
@@ -67,6 +68,7 @@ const ReportItem = ({ label, status, note, images, video, onOpenMedia }: any) =>
             case 'cukup': return 'text-blue-600 bg-blue-50 border-blue-100';
             case 'kurang': return 'text-yellow-600 bg-yellow-50 border-yellow-100';
             case 'rusak': return 'text-red-600 bg-red-50 border-red-100';
+            case 'tidak_diperiksa': return 'text-amber-800 bg-amber-50 border-amber-200';
             default: return 'text-slate-500 bg-slate-50';
         }
     };
@@ -76,10 +78,12 @@ const ReportItem = ({ label, status, note, images, video, onOpenMedia }: any) =>
             <div className="flex items-center justify-between">
                 <h4 className="font-bold text-slate-800">{label}</h4>
                 <Badge className={getStatusColor(status) + " border px-3 py-1 uppercase text-[10px] font-black"}>
-                    {status === 'na' ? 'N/A' : status}
+                    {status === 'na' ? 'N/A' : status === 'tidak_diperiksa' ? 'Tidak diperiksa' : status}
                 </Badge>
             </div>
-            {note && <p className="text-sm text-slate-500 italic bg-slate-50 p-3 rounded-xl">"{note}"</p>}
+            {note && (status === 'tidak_diperiksa'
+                ? <p className="text-sm text-amber-800 bg-amber-50 p-3 rounded-xl"><b>Alasan tidak diperiksa:</b> {note}</p>
+                : <p className="text-sm text-slate-500 italic bg-slate-50 p-3 rounded-xl">"{note}"</p>)}
             {images && images.length > 0 && (
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
                     {images.map((img: any, i: number) => {
@@ -148,7 +152,7 @@ export default function CustomerInspectionReport({ peran = 'customer' }: { peran
         { spesialisasi: 'Kaki-kaki',
           kata: /rem|kampas|suspensi|shock|ban|velg|tie rod|ball joint|stabilizer|komstir|bearing|kemudi|steering|kolong/i },
         { spesialisasi: 'Mesin',
-          kata: /mesin|oli|radiator|thermostat|pompa|transmisi|kopling|cvt|knalpot|emisi|injeksi|turbo|rantai|v-belt|gigi/i },
+          kata: /mesin|oli|radiator|thermostat|pompa|transmisi|kopling|cvt|knalpot|emisi|gas buang|filter udara|injeksi|turbo|rantai|v-belt|gigi/i },
     ];
 
     const analyzeWorkshops = (list: any[], insp: any) => {
@@ -493,6 +497,32 @@ export default function CustomerInspectionReport({ peran = 'customer' }: { peran
                     );
                 })()}
 
+                {/* Item yang tidak dapat diperiksa di lokasi (hasil uji lapangan 11/2026) */}
+                {(() => {
+                    const tdp = [
+                        ...(inspection.exterior_checklist || []),
+                        ...(inspection.interior_checklist || []),
+                        ...(inspection.engine_checklist || []),
+                        ...(inspection.kakikaki_checklist || []),
+                    ].filter((it: any) => it?.status === 'tidak_diperiksa');
+                    if (tdp.length === 0) return null;
+                    return (
+                        <div className="mb-8 rounded-3xl border border-amber-200 bg-amber-50 p-6">
+                            <div className="flex items-center gap-2 text-amber-800 font-black text-lg">
+                                <AlertTriangle size={20} /> {tdp.length} item tidak dapat diperiksa di lokasi
+                            </div>
+                            <p className="text-sm text-amber-800 mt-1">
+                                Bagian berikut belum diperiksa, misalnya karena membutuhkan alat khusus atau harus dibongkar. Pertimbangkan pemeriksaan lanjutan di bengkel sebelum membeli.
+                            </p>
+                            <ul className="mt-3 space-y-1 text-sm text-amber-900">
+                                {tdp.map((it: any, i: number) => (
+                                    <li key={i}><b>{it.label}</b>{it.note ? ` — ${it.note}` : ''}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    );
+                })()}
+
                 {/* Score Summary Card */}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-10">
                     <Card className="md:col-span-1 border-none shadow-xl shadow-blue-100/50 bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-3xl overflow-hidden relative">
@@ -677,7 +707,7 @@ export default function CustomerInspectionReport({ peran = 'customer' }: { peran
                                         <TrendingUp className="text-blue-600" size={24} /> Analisis Harga Pasar
                                     </h3>
                                     <div className="bg-blue-600 p-8 rounded-[40px] text-white">
-                                        <p className="text-xs uppercase tracking-widest font-bold text-blue-100">Estimasi Nilai Pasar Wajar</p>
+                                        <p className="text-xs uppercase tracking-widest font-bold text-blue-100">Estimasi Harga Jual menurut Inspektor</p>
                                         <p className="text-4xl font-black mt-2">{rupiah(inspection.estimated_price)}</p>
                                         <p className="text-[11px] text-blue-100 leading-relaxed mt-4">
                                             Estimasi nilai pasar wajar berdasarkan kondisi aktual hasil inspeksi. Angka ini adalah perkiraan, bukan harga jual pasti.
@@ -685,6 +715,8 @@ export default function CustomerInspectionReport({ peran = 'customer' }: { peran
                                     </div>
                                   </>
                                 )}
+
+                                <KesesuaianHarga inspection={inspection} booking={booking} />
                             </div>
 
                             <div className="space-y-6 text-center">

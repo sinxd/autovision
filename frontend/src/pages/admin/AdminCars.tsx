@@ -3,7 +3,7 @@ import { confirmDialog } from "@/components/shared/ConfirmDialog";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { DataTable } from "@/components/shared/DataTable";
 import { Button } from "@/components/ui/button";
-import { Plus, Edit2, Trash2, Loader2, Car, Bike, Settings2 } from "lucide-react";
+import { Plus, Edit2, Trash2, Loader2, Car, Bike, Settings2, Tag } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "@/lib/api";
@@ -165,9 +165,14 @@ export default function AdminCars() {
         title="Manajemen Kendaraan" 
         subtitle="Kelola data merk kendaraan (mobil & motor) dan harga dasar layanan inspeksi."
         actions={
-            <Button className="bg-blue-600" onClick={() => handleOpenModal()}>
-                <Plus size={18} className="mr-2" /> Tambah Merk
-            </Button>
+            <div className="flex gap-2">
+                <Link to="/admin/cars/harga">
+                    <Button variant="outline"><Tag size={18} className="mr-2" /> Master Harga</Button>
+                </Link>
+                <Button className="bg-blue-600" onClick={() => handleOpenModal()}>
+                    <Plus size={18} className="mr-2" /> Tambah Merk
+                </Button>
+            </div>
         }
       />
 

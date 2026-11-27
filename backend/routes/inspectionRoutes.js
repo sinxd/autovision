@@ -8,6 +8,7 @@ const {
 } = require('../controllers/inspectionController');
 const { protect, authorize } = require('../middleware/auth');
 const upload = require('../middleware/upload');
+const { simpanSaatKirim } = require('../utils/rekomendasiHarga');
 
 router.use(protect);
 
@@ -25,7 +26,8 @@ router.use(authorize('inspector', 'admin'));
  router.get('/vin-history', getVinHistory);
 router.post('/:bookingId/start', startInspection);
 router.put('/:id', updateInspection);
-router.post('/:id/complete', completeInspection);
+// Rekomendasi harga dihitung & disimpan dulu sebelum laporan dikirim ke admin
+router.post('/:id/complete', simpanSaatKirim, completeInspection);
 router.get('/:id/batas-waktu', getBatasWaktu);
 
 // Upload image endpoint

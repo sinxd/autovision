@@ -27,9 +27,9 @@ import { decodeWMI } from "@/data/wmi";
 import api, { getFileUrl } from "@/lib/api";
 import { saveDraft, markSynced, getPendingDrafts } from "@/lib/offlineDraft";
 import { getSamsatInfo } from "@/lib/samsatLink";
-
+import RekomendasiHarga from "@/components/inspector/RekomendasiHarga";
 // ─── InspectionItem ──────────────────────────────────────────────────────────
-// Setiap item wajib: minimal 1 foto + catatan tidak boleh kosong
+// Setiap item wajib: minimal 1 foto + catatan tidak boleh kosong (kecuali N/A; "Tidak dapat diperiksa" cukup alasan)
 
 const InspectionItem = ({
     label, value, onValueChange,
@@ -41,7 +41,8 @@ const InspectionItem = ({
     const urlOf = (img: any) => typeof img === 'string' ? img : (img?.url || '');
     const capOf = (img: any) => typeof img === 'string' ? '' : (img?.caption || '');
     const isNA         = value === 'na';
-    const missingPhoto = !images || images.length === 0;
+    const tdp          = value === 'tidak_diperiksa'; // hasil uji lapangan: komponen ada tapi tak bisa dicek di lokasi
+    const missingPhoto = !tdp && (!images || images.length === 0);
     const missingNote  = !note || note.trim() === '';
     const hasError     = showError && !isNA && (missingPhoto || missingNote);
 
@@ -62,14 +63,14 @@ const InspectionItem = ({
                     {hasError && (
                         <span className="flex items-center gap-1 text-[10px] font-bold text-red-500 bg-red-100 px-2 py-0.5 rounded-full">
                             <AlertTriangle size={10} />
-                            {missingPhoto && missingNote ? 'Foto & catatan wajib' : missingPhoto ? 'Foto wajib' : 'Catatan wajib'}
+                            {missingPhoto && missingNote ? 'Foto & catatan wajib' : missingPhoto ? 'Foto wajib' : tdp ? 'Alasan wajib' : 'Catatan wajib'}
                         </span>
                     )}
                 </div>
                 <Select value={value} onValueChange={onValueChange}>
-                    <SelectTrigger className="w-full sm:w-40 rounded-xl h-10 border-slate-200">
+                    <SelectTrigger className="w-full sm:w-56 rounded-xl h-10 border-slate-200">
                         <SelectValue placeholder="Kondisi">
-                            {({ baik: '\u2705 Baik', cukup: '\u26a0\ufe0f Cukup', kurang: '\u2757 Kurang', rusak: '\u274c Rusak', na: '\u2796 Tidak Ada / N/A' } as Record<string, string>)[value] || 'Kondisi'}
+                            {({ baik: '\u2705 Baik', cukup: '\u26a0\ufe0f Cukup', kurang: '\u2757 Kurang', rusak: '\u274c Rusak', na: '\u2796 Tidak Ada (N/A)', tidak_diperiksa: '\u{1F6AB} Tidak Dapat Diperiksa' } as Record<string, string>)[value] || 'Kondisi'}
                         </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -77,13 +78,14 @@ const InspectionItem = ({
                         <SelectItem value="cukup">⚠️ Cukup</SelectItem>
                         <SelectItem value="kurang">❗ Kurang</SelectItem>
                         <SelectItem value="rusak">❌ Rusak</SelectItem>
-                        <SelectItem value="na">➖ Tidak Ada / N/A</SelectItem>
+                        <SelectItem value="na">➖ Tidak Ada (N/A)</SelectItem>
+                        <SelectItem value="tidak_diperiksa">🚫 Tidak Dapat Diperiksa</SelectItem>
                     </SelectContent>
                 </Select>
             </div>
 
             <Textarea
-                placeholder="Tambahkan catatan khusus item ini... (wajib diisi)"
+                placeholder={tdp ? "Alasan tidak dapat diperiksa, mis. butuh alat khusus, harus dibongkar, atau tidak diizinkan pemilik... (wajib diisi)" : "Tambahkan catatan khusus item ini... (wajib diisi)"}
                 className={cn(
                     "rounded-xl bg-slate-50 border-none text-sm min-h-[80px] transition-all",
                     showError && missingNote && "bg-red-50 ring-1 ring-red-300 placeholder:text-red-300"
@@ -224,12 +226,10 @@ const punyaICE = (c: VehicleConfig) => !TANPA_ICE.includes(c.fuel || '');
 const CONDITIONAL_ITEMS: { key: string; cat: 'exterior' | 'interior' | 'engine' | 'kakikaki'; label: string; applies: (c: VehicleConfig, isMotor: boolean) => boolean }[] = [
   // ── Sasis / power steering / transmisi mobil (Fase 2) ──
   { key: 'chassisladder', cat: 'kakikaki', label: 'Sasis Ladder Frame: Karat & Kelurusan',   applies: (c, m) => !m && c.chassis === 'ladder' },
-  { key: 'radiatoreu',    cat: 'engine',   label: 'Radiator: Pendingin Mesin & Transmisi', applies: (c, m) => !m && punyaICE(c) && c.origin === 'eropa' },
-  { key: 'eps',           cat: 'kakikaki', label: 'EPS: Motor & Sensor', applies: (c, m) => !m && c.powersteering === 'elektrik' },
+  { key: 'eps',           cat: 'kakikaki', label: 'EPS: Lampu Indikator, Berat & Suara Setir', applies: (c, m) => !m && c.powersteering === 'elektrik' },
   { key: 'hps',           cat: 'kakikaki', label: 'Power Steering Hidraulik: Pompa & Kebocoran',   applies: (c, m) => !m && c.powersteering === 'hidraulik' },
-  // Transmisi otomatis DIBEDAKAN: AT (torque converter) vs CVT (sabuk & puli)
-  { key: 'trans_at',      cat: 'engine',   label: 'Transmisi AT: Oli ATF, Hentakan & Torque Converter', applies: (c, m) => !m && punyaICE(c) && c.transmission === 'matic' },
-  { key: 'trans_at_sol',  cat: 'engine',   label: 'Solenoid Transmisi: Respons Perpindahan',       applies: (c, m) => !m && punyaICE(c) && c.transmission === 'matic' },
+  // Transmisi otomatis DIBEDAKAN: AT (torque converter) vs CVT (sabuk & puli). Uji lapangan 11/2026: item solenoid digabung ke item AT
+  { key: 'trans_at',      cat: 'engine',   label: 'Transmisi AT: Hentakan & Selip (Test Drive), ATF bila Ada Dipstick', applies: (c, m) => !m && punyaICE(c) && c.transmission === 'matic' },
   { key: 'trans_cvt',     cat: 'engine',   label: 'Transmisi CVT: Sabuk & Puli, Gejala Selip/Judder', applies: (c, m) => !m && punyaICE(c) && c.transmission === 'cvt' },
   { key: 'transmanual',   cat: 'engine',   label: 'Perpindahan Gigi Manual: Presisi & Sinkron',    applies: (c, m) => !m && punyaICE(c) && c.transmission === 'manual' },
   { key: 'kopling_manual', cat: 'engine',  label: 'Kopling: Injakan & Selip',                      applies: (c, m) => !m && punyaICE(c) && c.transmission === 'manual' },
@@ -240,16 +240,16 @@ const CONDITIONAL_ITEMS: { key: string; cat: 'exterior' | 'interior' | 'engine' 
   { key: 'td_ice',        cat: 'engine',   label: 'Test Drive: Akselerasi & Transmisi',            applies: (c, m) => !m && punyaICE(c) },
   { key: 'td_ev',         cat: 'engine',   label: 'Test Drive: Akselerasi & Regenerative Braking', applies: (c, m) => !m && !punyaICE(c) },
 
-  // ── Sistem pendingin mesin (ICE saja; otomatis TIDAK muncul pada EV) ──
-  { key: 'cool_airoli',   cat: 'engine',   label: 'Air Radiator: Indikasi Bercampur Oli',          applies: (c, m) => !m && punyaICE(c) },
-  { key: 'cool_pompa',    cat: 'engine',   label: 'Pompa Air Radiator (Water Pump)',               applies: (c, m) => !m && punyaICE(c) },
-  { key: 'cool_thermo',   cat: 'engine',   label: 'Thermostat: Kerja Buka-Tutup',                  applies: (c, m) => !m && punyaICE(c) },
+  // ── Sistem pendingin mesin (ICE saja; otomatis TIDAK muncul pada EV); dicek visual/gejala tanpa bongkar. Item radiator transmisi (Eropa) digabung ke Sistem Pendingin ──
+  { key: 'cool_airoli',   cat: 'engine',   label: 'Reservoir Coolant: Warna & Indikasi Oli (Mesin Dingin)', applies: (c, m) => !m && punyaICE(c) },
+  { key: 'cool_pompa',    cat: 'engine',   label: 'Area Pompa Air: Rembesan & Suara',              applies: (c, m) => !m && punyaICE(c) },
+  { key: 'cool_thermo',   cat: 'engine',   label: 'Suhu Kerja Mesin: Indikator Normal & Stabil',   applies: (c, m) => !m && punyaICE(c) },
 
   // ── MOBIL: Bahan Bakar ──
   // Bensin
-  { key: 'bensin_ign',    cat: 'engine', label: 'Pengapian: Busi & Koil',                 applies: (c, m) => !m && (c.fuel === 'bensin' || c.fuel === 'hybrid') },
-  { key: 'bensin_inj',    cat: 'engine', label: 'Injeksi/Throttle Body & Filter Udara',   applies: (c, m) => !m && (c.fuel === 'bensin' || c.fuel === 'hybrid') },
-  { key: 'bensin_emisi',  cat: 'engine', label: 'Emisi Gas Buang',           applies: (c, m) => !m && (c.fuel === 'bensin' || c.fuel === 'hybrid') },
+  { key: 'bensin_ign',    cat: 'engine', label: 'Pengapian: Idle Halus, Tanpa Misfire & Lampu Check Engine', applies: (c, m) => !m && (c.fuel === 'bensin' || c.fuel === 'hybrid') },
+  { key: 'bensin_inj',    cat: 'engine', label: 'Filter Udara (bila Box Dapat Dibuka) & Respons Gas', applies: (c, m) => !m && (c.fuel === 'bensin' || c.fuel === 'hybrid') },
+  { key: 'bensin_emisi',  cat: 'engine', label: 'Asap & Bau Gas Buang (Visual)', applies: (c, m) => !m && (c.fuel === 'bensin' || c.fuel === 'hybrid') },
   // Diesel
   { key: 'diesel_inj',    cat: 'engine', label: 'Injektor & Pompa Injeksi', applies: (c, m) => !m && c.fuel === 'diesel' },
   { key: 'diesel_turbo',  cat: 'engine', label: 'Turbo & Intercooler',                    applies: (c, m) => !m && c.fuel === 'diesel' },
@@ -293,7 +293,7 @@ const CONDITIONAL_ITEMS: { key: string; cat: 'exterior' | 'interior' | 'engine' 
 
   // ── MOBIL: Standarisasi per JENIS BODI (#1) — otomatis dari kategori/paket ──
   { key: 'body_sedan_bagasi', cat: 'exterior', label: 'Bagasi Terpisah', applies: (c, m) => !m && c.bodytype === 'sedan' },
-  { key: 'body_suv_kolong',   cat: 'kakikaki', label: 'Ground Clearance & Proteksi Kolong',  applies: (c, m) => !m && c.bodytype === 'suv' },
+  { key: 'body_suv_kolong',   cat: 'kakikaki', label: 'Kolong & Pelindung Bawah (Visual dengan Senter)', applies: (c, m) => !m && c.bodytype === 'suv' },
   { key: 'body_suv_roof',     cat: 'exterior', label: 'Roof Rail & Atap',                            applies: (c, m) => !m && c.bodytype === 'suv' },
   { key: 'body_mpv_row3',     cat: 'interior', label: 'Kursi Baris ke-3 & Mekanisme Lipat',          applies: (c, m) => !m && c.bodytype === 'mpv' },
   { key: 'body_mpv_slide',    cat: 'interior', label: 'Pintu Geser',                      applies: (c, m) => !m && c.bodytype === 'mpv' },
@@ -309,7 +309,7 @@ const CONFIG_FIELDS = {
     // Jenis bodi terdeteksi otomatis dari nama paket booking; dropdown ini
     // fallback/koreksi manual bila nama paket tidak mengandung kata kunci.
     { key: 'bodytype',     label: 'Jenis Bodi', options: [['sedan', 'Sedan'], ['suv', 'SUV'], ['mpv', 'MPV/Van'], ['lcgc', 'LCGC/City Car'], ['komersial', 'Komersial'], ['premium', 'Premium']] },
-    { key: 'transmission', label: 'Transmisi', options: [['manual', 'Manual'], ['matic', 'Matic/Otomatis'], ['cvt', 'CVT']] },
+    { key: 'transmission', label: 'Transmisi', options: [['manual', 'Manual'], ['matic', 'AT (Torque Converter)'], ['cvt', 'CVT / IVT']] },
     { key: 'chassis',      label: 'Jenis Sasis', options: [['monokok', 'Monokok'], ['ladder', 'Ladder Frame']] },
     { key: 'origin',       label: 'Asal Merek',  options: [['jepang', 'Jepang/Asia'], ['eropa', 'Eropa'], ['lainnya', 'Lainnya']] },
     { key: 'powersteering', label: 'Power Steering', options: [['hidraulik', 'Hidraulik'], ['elektrik', 'Elektrik (EPS)'], ['manual', 'Manual']] },
@@ -592,7 +592,7 @@ export default function InspectorInspection() {
         { spesialisasi: 'Kaki-kaki',   label: 'kaki-kaki',
           kata: /rem|kampas|suspensi|shock|ban|velg|tie rod|ball joint|stabilizer|komstir|bearing|kemudi|steering|kolong/i },
         { spesialisasi: 'Mesin',       label: 'mesin & transmisi',
-          kata: /mesin|oli|radiator|thermostat|pompa|transmisi|kopling|cvt|knalpot|emisi|injeksi|turbo|rantai|v-belt|gigi/i },
+          kata: /mesin|oli|radiator|thermostat|pompa|transmisi|kopling|cvt|knalpot|emisi|gas buang|filter udara|injeksi|turbo|rantai|v-belt|gigi/i },
     ];
 
     // Bidang keahlian yang dibutuhkan menurut temuan saat ini.
@@ -1080,7 +1080,7 @@ export default function InspectorInspection() {
     const validateChecklist = (type: 'exterior' | 'interior' | 'engine' | 'kakikaki') => {
         const tabName = type;
         const items: any[] = inspectionData[type];
-        const invalids = items.filter(item => item.status !== 'na' && (!item.images?.length || !item.note?.trim()));
+        const invalids = items.filter(item => item.status !== 'na' && ((item.status !== 'tidak_diperiksa' && !item.images?.length) || !item.note?.trim()));
         if (invalids.length > 0) {
             setTouchedTabs(prev => new Set([...prev, tabName]));
             const names = invalids.slice(0, 3).map((i: any) => i.label).join(', ');
@@ -1317,7 +1317,7 @@ export default function InspectorInspection() {
     // ─── Progress indicator ────────────────────────────────────────────────────
     const getTabProgress = (type: 'exterior' | 'interior' | 'engine' | 'kakikaki') => {
         const items: any[] = inspectionData[type];
-        const done = items.filter(i => i.status === 'na' || (i.images?.length > 0 && i.note?.trim())).length;
+        const done = items.filter(i => i.status === 'na' || ((i.status === 'tidak_diperiksa' || i.images?.length > 0) && i.note?.trim())).length;
         return { done, total: items.length };
     };
 
@@ -2183,11 +2183,24 @@ export default function InspectorInspection() {
                                     onValueChange={(v: number) => setInspectionData({ ...inspectionData, assessment: { ...inspectionData.assessment, priceEstimate: v } })}
                                     className="py-10 text-3xl font-black text-blue-600 bg-blue-50 border-2 border-blue-100 rounded-3xl"
                                 />
+                                <RekomendasiHarga
+                                    data={{
+                                        car_model_id: inspectionData.car_model_id,
+                                        year: inspectionData.year,
+                                        odometer: inspectionData.odometer,
+                                        odometer_unit: inspectionData.odometer_unit || "km",
+                                        vehicle_type: booking?.vehicle_type,
+                                        overall_score: inspectionData.assessment.scores.overall,
+                                        tax_valid_until: inspectionData.tax_valid_until,
+                                        repair_items: repairItems,
+                                    }}
+                                    onPakai={(v) => setInspectionData({ ...inspectionData, assessment: { ...inspectionData.assessment, priceEstimate: v } })}
+                                />
                                 <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
                                     <p className="text-[12px] text-amber-700 leading-relaxed">
-                                        <b>Cara mengisi:</b> cek harga pasaran rata-rata kendaraan ini (mis. di OLX,
-                                        Mobil123, atau marketplace lain) sesuai merek, varian, tahun, dan kondisinya,
-                                        lalu isikan estimasi harga jualnya di sini berdasarkan penilaian Anda.
+                                        <b>Cara mengisi:</b> gunakan rekomendasi sistem di atas sebagai acuan, lalu sesuaikan
+                                        dengan pengecekan harga pasaran (mis. di OLX atau Mobil123) dan kondisi kendaraan
+                                        yang Anda temukan.
                                     </p>
                                 </div>
                             </div>

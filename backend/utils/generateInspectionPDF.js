@@ -2,6 +2,7 @@ const PDFDocument = require('pdfkit');
 const path = require('path');
 const fs   = require('fs');
 const { KONTAK } = require('./sendEmail');
+const { nilaiKesesuaian } = require('./rekomendasiHarga');
 
 // Tampilan laporan PDF (26 Nov 2026): senada dengan email AutoVision — logo
 // Lensa Roda, huruf Inter, garis putus-putus pemisah, panel abu-biru muda, dan
@@ -36,6 +37,7 @@ const STATUS_MAP = {
   kurang: { label: 'KURANG', color: C.warning, bg: C.warningBg },
   rusak:  { label: 'RUSAK',  color: C.danger,  bg: C.dangerBg  },
   na:     { label: 'N/A',    color: C.muted,   bg: '#eef1f5'   },
+  tidak_diperiksa: { label: 'TIDAK DICEK', color: '#92400e', bg: '#fef3c7' },
 };
 
 const GRADE_MAP = {
@@ -385,14 +387,15 @@ function drawGradeLegend(doc, y) {
   return y + 14;
 }
 
-// ─── Keterangan Status Pemeriksaan (legenda BAIK/CUKUP/KURANG/RUSAK/N/A) ─────
+// ─── Keterangan Status Pemeriksaan (legenda BAIK/CUKUP/KURANG/RUSAK/N/A/TIDAK DICEK) ─────
 function drawStatusLegend(doc, y) {
   const rows = [
     ['baik',   'Komponen berfungsi normal dan dalam kondisi baik. Tidak ditemukan masalah.'],
     ['cukup',  'Masih berfungsi baik, terdapat keausan atau cacat ringan yang wajar sesuai usia pakai.'],
     ['kurang', 'Masih berfungsi, namun terdapat kerusakan atau keausan yang disarankan segera diperbaiki.'],
     ['rusak',  'Tidak berfungsi sebagaimana mestinya atau rusak. Perlu perbaikan/penggantian.'],
-    ['na',     'Tidak ada atau tidak dapat diperiksa; komponen tidak terpasang pada unit ini.'],
+    ['na',     'Tidak ada; komponen tidak terpasang pada unit ini.'],
+    ['tidak_diperiksa', 'Komponen ada, tetapi tidak dapat diperiksa di lokasi. Alasannya tertulis pada catatan item.'],
   ];
   y = newPage(doc, y, 50 + rows.length * 18);
   y = secHead(doc, y, 'Keterangan Status Pemeriksaan');
@@ -420,6 +423,61 @@ function drawPrice(doc, price, y) {
      .text('ESTIMASI HARGA JUAL KENDARAAN', PM, y + 11, { width: CW, align: 'center', characterSpacing: 1.6, lineBreak: false });
   doc.font(F.xbold).fontSize(19).fillColor(C.white).text(rp, PM, y + 23, { width: CW, align: 'center', lineBreak: false });
   return y + 54 + 20;
+}
+
+// ─── Penilaian Kesesuaian Harga ─────────────────────────────────────────────
+// Rekomendasi harga (master harga pasar + penyesuaian hasil inspeksi) dibanding
+// harga yang ditawarkan penjual. Lihat utils/rekomendasiHarga.js.
+const VONIS_HARGA = {
+  wajar:    { label: 'WAJAR',            color: C.success, bg: C.successBg, ket: 'Harga penawaran berada di dalam kisaran rekomendasi.' },
+  di_atas:  { label: 'DI ATAS PASAR',    color: C.warning, bg: C.warningBg, ket: 'Harga penawaran lebih tinggi dari kisaran rekomendasi; dapat dijadikan bahan negosiasi.' },
+  di_bawah: { label: 'DI BAWAH PASAR',   color: C.danger,  bg: C.dangerBg,  ket: 'Harga penawaran lebih rendah dari kisaran rekomendasi; periksa kembali kelengkapan dokumen dan riwayat kendaraan.' },
+};
+function drawKesesuaianHarga(doc, ins, bk, y) {
+  const r = parse(ins.price_reco_detail, null);
+  if (!r || typeof r !== 'object') return y;          // laporan lama tanpa rekomendasi
+  const fmt = (n) => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
+  const daftar = Array.isArray(r.penyesuaian) ? r.penyesuaian : [];
+  y = newPage(doc, y, 120 + daftar.length * 16);
+  y = secHead(doc, y, 'Penilaian Kesesuaian Harga');
+  if (!r.ada) {
+    doc.roundedRect(PM, y, CW, 34, 8).fill(C.panel);
+    doc.font(F.reg).fontSize(9).fillColor(C.textSub)
+       .text('Rekomendasi harga belum tersedia: ' + (r.alasan || '-'), PM + 14, y + 12, { width: CW - 28, lineBreak: false });
+    return y + 34 + 20;
+  }
+  const hw = (CW - 10) / 2;
+  doc.roundedRect(PM, y, hw, 58, 10).fill(C.blueSoft);
+  doc.font(F.bold).fontSize(7).fillColor(C.blue).text('REKOMENDASI HARGA', PM + 14, y + 12, { characterSpacing: 1, lineBreak: false });
+  doc.font(F.xbold).fontSize(12.5).fillColor(C.navy)
+     .text(`${fmt(r.min)} – ${fmt(r.max)}`, PM + 14, y + 28, { width: hw - 28, lineBreak: false });
+  const rx = PM + hw + 10;
+  const harga = Number(bk?.asking_price) || 0;
+  const v = nilaiKesesuaian(harga, r.min, r.max);
+  doc.roundedRect(rx, y, hw, 58, 10).fill(C.panel);
+  doc.font(F.bold).fontSize(7).fillColor(C.muted).text('HARGA PENAWARAN PENJUAL', rx + 14, y + 12, { characterSpacing: 1, lineBreak: false });
+  doc.font(F.xbold).fontSize(12.5).fillColor(C.text)
+     .text(harga ? fmt(harga) : 'Tidak diisi', rx + 14, y + 28, { width: hw - 120, lineBreak: false });
+  if (v) pil(doc, rx + hw - 104, y + 26, 90, 16, VONIS_HARGA[v].label, VONIS_HARGA[v].color, VONIS_HARGA[v].bg);
+  y += 58 + 10;
+  if (v) {
+    doc.font(F.reg).fontSize(8.5).fillColor(VONIS_HARGA[v].color).text(VONIS_HARGA[v].ket, PM, y, { width: CW });
+    y = doc.y + 8;
+  }
+  // Rincian perhitungan
+  doc.font(F.reg).fontSize(8.5).fillColor(C.textSub)
+     .text(`Kisaran harga pasar: ${fmt(r.dasar_min)} – ${fmt(r.dasar_max)}${r.sumber ? ` (sumber: ${r.sumber})` : ''}`, PM, y, { width: CW });
+  y = doc.y + 4;
+  daftar.forEach((p) => {
+    y = newPage(doc, y, 16);
+    const nilai = p.persen != null ? `${p.persen}%` : `− ${fmt(Math.abs(p.nominal))}`;
+    doc.font(F.reg).fontSize(8.5).fillColor(C.textSub).text(`• ${p.faktor}`, PM + 6, y, { width: CW - 130, lineBreak: false });
+    doc.font(F.semi).fontSize(8.5).fillColor(C.text).text(nilai, PM + CW - 120, y, { width: 120, align: 'right', lineBreak: false });
+    y += 14;
+  });
+  doc.font(F.reg).fontSize(7.5).fillColor(C.muted)
+     .text('Rekomendasi bersifat acuan untuk negosiasi, bukan harga pasti.', PM, y + 4, { width: CW });
+  return doc.y + 18;
 }
 
 // ─── Notes ────────────────────────────────────────────────────────────────────
@@ -953,6 +1011,7 @@ function generateInspectionPDF(inspection, booking, diagramImages) {
       y = drawGrades(doc, inspection, booking, y);
       y = drawGradeLegend(doc, y);
       y = drawPrice(doc, inspection.estimated_price, y);
+      y = drawKesesuaianHarga(doc, inspection, booking, y);
       y = drawNotes(doc, inspection, y);
       y = drawDamage(doc, inspection.body_diagram, y, booking.vehicle_type === 'motor', diagramImages);
       y = drawBodyPanels(doc, inspection.body_panels, y);

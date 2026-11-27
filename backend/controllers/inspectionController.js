@@ -663,8 +663,8 @@ const safeParse = (v) => {
 // Rata-rata skor (0-4) dari item checklist yang labelnya cocok keyword.
 const deriveScore = (checklists, keywords) => {
   const items = [].concat(...checklists.map(safeParse));
-  const matched = items.filter((it) =>
-    it && it.label && keywords.some((k) => String(it.label).toLowerCase().includes(k))
+  const matched = items.filter((it) => // item N/A & tidak dapat diperiksa tidak ikut dinilai
+    it && it.label && !['na', 'tidak_diperiksa'].includes(String(it.status)) && keywords.some((k) => String(it.label).toLowerCase().includes(k))
   );
   if (matched.length === 0) return null;
   const sum = matched.reduce((a, it) => a + (STATUS_NUM[String(it.status).toLowerCase()] ?? 2.5), 0);

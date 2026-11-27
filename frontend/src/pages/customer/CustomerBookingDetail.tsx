@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { HargaPenawaran } from "@/components/shared/HargaPenawaran";
 
 export default function CustomerBookingDetail() {
     const { id } = useParams();
@@ -504,6 +505,12 @@ export default function CustomerBookingDetail() {
                                         Detail kendaraan (merek, model, varian, tahun, warna) akan dilengkapi oleh inspektor saat pemeriksaan, dan tampil di laporan hasil inspeksi.
                                     </p>
                                 )}
+                                <HargaPenawaran
+                                    bookingId={booking.id}
+                                    nilai={booking.asking_price ? Number(booking.asking_price) : null}
+                                    bisaUbah={!['cancelled', 'completed'].includes(booking.status)}
+                                    onTersimpan={(n) => setBooking({ ...booking, asking_price: n })}
+                                />
                             </CardContent>
                         </Card>
 

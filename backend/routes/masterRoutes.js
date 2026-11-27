@@ -51,4 +51,14 @@ router.delete('/workshops/:id', protect, authorize('admin'), deleteWorkshop);
 router.get('/settings', protect, getSettings);
 router.put('/settings', protect, authorize('admin'), updateSetting);
 
+// Master harga pasar & penilaian kesesuaian harga (lihat utils/rekomendasiHarga.js)
+const harga = require('../controllers/hargaController');
+router.get('/harga', protect, authorize('admin'), harga.daftarHarga);
+router.post('/harga', protect, authorize('admin'), harga.tambahHarga);
+router.post('/harga/rekomendasi', protect, authorize('inspector', 'admin'), harga.pratinjauRekomendasi);
+router.put('/harga/:id', protect, authorize('admin'), harga.ubahHarga);
+router.delete('/harga/:id', protect, authorize('admin'), harga.hapusHarga);
+router.get('/harga-faktor', protect, authorize('admin', 'inspector'), harga.ambilFaktorHarga);
+router.put('/harga-faktor', protect, authorize('admin'), harga.simpanFaktorHarga);
+
 module.exports = router;
